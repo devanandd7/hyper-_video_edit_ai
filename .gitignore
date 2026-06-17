@@ -1,0 +1,17 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+temp/
+temp_compressed/
+output/
+chroma_store/
+audio_library/
+*.mp4
+Screenshot*.png
+txt
+plan

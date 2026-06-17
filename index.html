@@ -1,0 +1,2901 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HyperEdit AI - Professional Video Editor</title>
+    <meta name="description" content="Gemini-powered AI Video Editor — smart clip sequencing, audio matching, and scene analysis." />
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: {
+                colors: {
+                    surface: '#111127', 'surface-dim': '#111127', 'surface-bright': '#37374f',
+                    'surface-container-lowest': '#0c0c21', 'surface-container-low': '#19192f',
+                    'surface-container': '#21213b', primary: '#6c5ce7', 'on-primary': '#ffffff',
+                    'primary-container': '#4834d4', 'on-surface-variant': '#a4a4c1',
+                    outline: '#4a4a6a', 'outline-variant': '#31314d',
+                },
+                fontFamily: { sans: ['Inter', 'sans-serif'] }
+            }}
+        }
+    </script>
+    <style>
+        :root {
+            --c-primary:#6c5ce7; --c-primary-d:#5a4ad1; --c-bg:#0c0c21;
+            --c-surface:#111127; --c-low:#19192f; --c-cont:#21213b; --c-bright:#37374f;
+            --c-text:#e0e0ff; --c-muted:#a4a4c1; --c-border:#31314d; --c-border2:#4a4a6a;
+        }
+        *{box-sizing:border-box}
+        body{background:var(--c-bg);color:var(--c-text);font-family:'Inter',sans-serif;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+        ::-webkit-scrollbar{width:5px;height:5px}
+        ::-webkit-scrollbar-track{background:transparent}
+        ::-webkit-scrollbar-thumb{background:#31314d;border-radius:10px}
+        ::-webkit-scrollbar-thumb:hover{background:var(--c-primary)}
+
+        /* Clip patterns */
+        .clip-dotted{background-color:#e67e22;background-image:radial-gradient(rgba(0,0,0,.3) 15%,transparent 16%);background-size:6px 6px}
+        .clip-striped{background:repeating-linear-gradient(45deg,#e74c3c,#e74c3c 8px,#ff4d4d 8px,#ff4d4d 16px);opacity:.85}
+
+        /* Panels */
+        #left-panel,#right-panel{background:var(--c-surface);border:1px solid var(--c-border);border-radius:14px}
+
+        /* Video preview */
+        #video-preview-box{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;border:1px solid var(--c-border);overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
+        #video-preview-box video{width:100%;height:100%;object-fit:contain}
+
+        /* Toast */
+        #toast{position:fixed;bottom:24px;right:24px;background:#1e1e35;border:1px solid var(--c-border2);color:var(--c-text);padding:12px 20px;border-radius:12px;font-size:13px;box-shadow:0 8px 32px rgba(0,0,0,.5);transform:translateY(80px);opacity:0;transition:all .35s cubic-bezier(.22,1,.36,1);z-index:9999;max-width:340px;pointer-events:none}
+        #toast.show{transform:translateY(0);opacity:1}
+        #toast.success{border-color:#27ae60}
+        #toast.error{border-color:#e74c3c}
+        #toast.info{border-color:var(--c-primary)}
+
+        /* Modal */
+        .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:1000;display:flex;align-items:center;justify-content:center}
+        .modal-box{background:var(--c-surface);border:1px solid var(--c-border2);border-radius:18px;padding:28px;width:460px;max-width:95vw;box-shadow:0 32px 64px rgba(0,0,0,.6)}
+
+        /* Nav tab */
+        .tab-btn{transition:all .2s;background:none;border:none;cursor:pointer;color:var(--c-muted)}
+        .tab-btn.active{color:var(--c-primary)!important;border-bottom:2px solid var(--c-primary)}
+
+        /* Buttons */
+        .btn-primary{background:var(--c-primary);color:#fff;border:none;border-radius:10px;padding:8px 18px;font-weight:700;font-size:13px;cursor:pointer;transition:all .2s}
+        .btn-primary:hover:not(:disabled){background:var(--c-primary-d);transform:translateY(-1px)}
+        .btn-primary:active:not(:disabled){transform:scale(.97)}
+        .btn-primary:disabled{opacity:.5;cursor:not-allowed}
+        .btn-ghost{background:transparent;border:1px solid var(--c-border2);color:var(--c-muted);border-radius:10px;padding:7px 16px;font-size:12px;cursor:pointer;transition:all .2s}
+        .btn-ghost:hover{border-color:var(--c-primary);color:var(--c-primary)}
+        .btn-ghost:disabled{opacity:.4;cursor:not-allowed}
+
+        /* Progress */
+        .progress-bar{height:4px;border-radius:4px;background:var(--c-border);overflow:hidden}
+        .progress-fill{height:100%;border-radius:4px;background:var(--c-primary);transition:width .4s}
+
+        /* Animations */
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+        .anim-pulse{animation:pulse 1.4s ease infinite}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+        .anim-fadein{animation:fadeIn .28s ease forwards}
+
+        /* Inputs */
+        input[type=text],input[type=password]{background:var(--c-low);border:1px solid var(--c-border2);color:var(--c-text);border-radius:10px;padding:8px 14px;font-size:13px;outline:none;transition:border .2s;width:100%}
+        input:focus{border-color:var(--c-primary)}
+
+        /* Clip pills */
+        .clip-pill{display:flex;align-items:center;justify-content:center;border-radius:5px;font-size:9px;font-weight:900;text-transform:uppercase;cursor:pointer;transition:filter .15s;flex-shrink:0;min-width:30px;user-select:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .clip-pill:hover{filter:brightness(1.2)}
+
+        /* Video card */
+        .video-card{border:1px solid var(--c-border);border-radius:12px;overflow:hidden;cursor:pointer;transition:all .2s;background:var(--c-low);padding:8px}
+        .video-card:hover{border-color:var(--c-primary)}
+        .video-card.active{border-color:var(--c-primary);background:rgba(108,92,231,.1)}
+
+        /* Playhead */
+        .playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--c-primary);z-index:30;pointer-events:none}
+        .playhead-handle{position:absolute;top:-6px;left:-5px;width:12px;height:12px;background:var(--c-primary);border-radius:50%;box-shadow:0 0 8px rgba(108,92,231,.8)}
+
+        /* Chat mode toggle */
+        .chat-mode-btn{padding:5px 14px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid var(--c-border2);background:transparent;color:var(--c-muted);transition:all .2s}
+        .chat-mode-btn.active{background:var(--c-primary);border-color:var(--c-primary);color:#fff}
+
+        /* Chat bubbles */
+        .bubble-ai{background:var(--c-low);border:1px solid rgba(108,92,231,.3);border-radius:14px 14px 14px 2px;max-width:98%;word-break:break-word;overflow-wrap:break-word}
+        .bubble-user{background:rgba(108,92,231,.14);border:1px solid var(--c-primary);border-radius:14px 14px 2px 14px;margin-left:auto;max-width:98%;word-break:break-word;overflow-wrap:break-word}
+        .bubble-script{background:rgba(39,174,96,.08);border:1px solid rgba(39,174,96,.35);border-radius:14px;max-width:98%;word-break:break-word;overflow-wrap:break-word}
+        .bubble-cmd{background:rgba(108,92,231,.07);border:1px solid rgba(108,92,231,.2);border-radius:8px;font-family:monospace;font-size:10px}
+
+        /* Script badge */
+        .badge-script{display:inline-block;background:rgba(39,174,96,.2);color:#2ecc71;border-radius:4px;padding:1px 6px;font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.5px}
+        .badge-general{display:inline-block;background:rgba(108,92,231,.2);color:var(--c-primary);border-radius:4px;padding:1px 6px;font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.5px}
+        
+        /* Audio Library Rich UI */
+        .music-row { display: grid; grid-template-columns: 48px 1.5fr 2.5fr 80px 1.5fr; gap: 16px; align-items: center; padding: 10px 16px; border-radius: 12px; transition: background 0.2s; cursor: pointer; border: 1px solid transparent; }
+        .music-row:hover { background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.05); }
+        .music-row.active { background: rgba(108,92,231,0.1); border-color: rgba(108,92,231,0.2); }
+        .music-thumb { width: 48px; height: 48px; border-radius: 8px; background: var(--c-low); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+        .music-play-btn { position: absolute; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s; }
+        .music-row:hover .music-play-btn { opacity: 1; }
+        .music-row.active .music-play-btn { opacity: 1; }
+        
+        .music-waveform-container { height: 36px; position: relative; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 4px; opacity: 0.8; }
+        .music-waveform-container svg { width: 100%; height: 100%; preserveAspectRatio: none; }
+        .music-waveform-fill { position: absolute; top: 0; bottom: 0; left: 0; background: rgba(108,92,231,0.3); width: 0%; transition: width 0.1s linear; pointer-events: none; mix-blend-mode: screen; }
+        
+        .music-tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.05); color: var(--c-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+        
+        .skeleton { background: linear-gradient(90deg, var(--c-low) 25%, var(--c-bright) 50%, var(--c-low) 75%); background-size: 200% 100%; animation: skeletonLoad 1.5s infinite; border-radius: 4px; }
+        @keyframes skeletonLoad { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; opacity: 0; transform: translateY(10px); }
+        @keyframes fadeIn { to { opacity: 1; transform: translateY(0); } }
+        
+        .global-player { position: absolute; bottom: 0; left: 0; right: 0; height: 80px; background: rgba(17,17,39,0.95); backdrop-filter: blur(10px); border-top: 1px solid var(--c-border); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; z-index: 100; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+        .global-player.visible { transform: translateY(0); }
+        
+        .player-waveform-bar { flex: 1; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; cursor: pointer; position: relative; display: flex; align-items: center; margin: 0 20px; }
+        .player-waveform-fill { height: 100%; background: var(--c-primary); border-radius: 2px; width: 0%; position: relative; pointer-events: none; }
+        .player-waveform-knob { position: absolute; right: -6px; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px rgba(0,0,0,0.5); opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+        .player-waveform-bar:hover .player-waveform-knob { opacity: 1; }
+        
+        .spin { animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        
+        /* Chat Sidebar */
+        .chat-sidebar {
+            position: absolute;
+            top: 0; left: 0; bottom: 0;
+            width: 260px;
+            background: var(--c-surface);
+            border-right: 1px solid var(--c-border);
+            z-index: 100;
+            transform: translateX(-100%);
+            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.5);
+        }
+        .chat-sidebar.open {
+            transform: translateX(0);
+        }
+        .chat-history-item {
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-bottom: 4px;
+            color: var(--c-text);
+            font-size: 11px;
+        }
+        .chat-history-item:hover {
+            background: var(--c-low);
+        }
+        .chat-history-item.active {
+            background: rgba(108,92,231,.15);
+            color: var(--c-primary);
+            font-weight: bold;
+        }
+
+        /* Maximized Chat */
+        #right-panel.chat-maximized {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            z-index: 9999 !important;
+            border-radius: 0 !important;
+            border: none !important;
+        }
+        #right-panel.chat-maximized #chat-history {
+            font-size: 14px;
+            padding: 20px 32px;
+        }
+        #right-panel.chat-maximized #chat-input {
+            font-size: 14px;
+            padding: 12px 20px;
+        }
+        
+        /* Markdown styles */
+        .md-h1 { font-size: 18px; font-weight: 900; margin: 12px 0 6px; color: #fff; border-bottom: 1px solid rgba(108,92,231,.3); padding-bottom: 4px; }
+        .md-h2 { font-size: 15px; font-weight: 700; margin: 10px 0 4px; color: #e0e0ff; }
+        .md-h3 { font-size: 13px; font-weight: 700; margin: 8px 0 3px; color: var(--c-primary); }
+        .md-bold { font-weight: 700; color: #fff; }
+        .md-italic { font-style: italic; color: #d0d0ff; }
+        .md-code { background: rgba(0,0,0,.4); padding: 1px 5px; border-radius: 4px; font-family: monospace; font-size: 11px; color: #2ecc71; }
+        .md-codeblock { background: rgba(0,0,0,.4); padding: 10px 14px; border-radius: 8px; font-family: monospace; font-size: 11px; color: #2ecc71; display: block; margin: 6px 0; white-space: pre-wrap; overflow-x: auto; border: 1px solid var(--c-border); }
+        .md-ul { margin: 4px 0; padding-left: 18px; list-style: disc; }
+        .md-ol { margin: 4px 0; padding-left: 18px; list-style: decimal; }
+        .md-li { margin: 2px 0; }
+        .md-hr { border: none; border-top: 1px solid var(--c-border); margin: 10px 0; }
+        .md-blockquote { border-left: 3px solid var(--c-primary); padding: 4px 12px; margin: 6px 0; background: rgba(108,92,231,.06); border-radius: 0 6px 6px 0; color: #c0c0e0; }
+        .md-table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 11px; }
+        .md-table th { background: rgba(108,92,231,.15); padding: 4px 8px; text-align: left; border: 1px solid var(--c-border); }
+        .md-table td { padding: 3px 8px; border: 1px solid var(--c-border); }
+        
+        /* Gemini-like Input Styling */
+        .gemini-input-container { background: #1e1f20; border-radius: 28px; padding: 6px 12px; display: flex; align-items: flex-end; gap: 8px; border: 1px solid rgba(255,255,255,0.05); }
+        .gemini-icon-btn { background: none; border: none; color: #a4a4c1; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; transition: background 0.2s, color 0.2s; flex-shrink: 0; }
+        .gemini-icon-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+        .gemini-textarea { flex: 1; background: transparent; border: none; outline: none; color: #e0e0ff; font-size: 14px; resize: none; max-height: 150px; padding: 8px 4px; line-height: 1.4; scrollbar-width: thin; }
+        .gemini-textarea::placeholder { color: #5f6368; }
+        
+        /* Gemini-like Bottom Sheet Popup */
+        .gemini-bottom-sheet { background: #1e1f20; border-radius: 24px; padding: 16px 12px 12px 12px; box-shadow: 0 -4px 32px rgba(0,0,0,0.6); width: 320px; max-width: calc(100vw - 32px); border: 1px solid rgba(255,255,255,0.05); transform-origin: bottom left; }
+        .gemini-sheet-handle { width: 32px; height: 4px; background: #5f6368; border-radius: 2px; margin: 0 auto 16px auto; }
+        
+        .gemini-circle-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; background: none; border: none; color: #e3e3e3; cursor: pointer; padding: 4px; border-radius: 12px; transition: background 0.2s;}
+        .gemini-circle-btn:hover { background: rgba(255,255,255,0.03); }
+        .gemini-circle-icon { width: 56px; height: 56px; border-radius: 50%; background: #2a2b2f; display: flex; align-items: center; justify-content: center; color: #e3e3e3; transition: background 0.2s; border: 1px solid rgba(255,255,255,0.02); }
+        .gemini-circle-btn:hover .gemini-circle-icon { background: #3c4043; }
+        .gemini-circle-text { font-size: 12px; font-weight: 500; color: #a4a4c1; }
+        .gemini-circle-btn:hover .gemini-circle-text { color: #fff; }
+        
+        .gemini-list-btn { display: flex; align-items: center; gap: 16px; width: 100%; padding: 12px 12px; background: none; border: none; color: #e3e3e3; text-align: left; cursor: pointer; border-radius: 12px; transition: background 0.2s; }
+        .gemini-list-btn:hover { background: rgba(255,255,255,0.05); }
+        .gemini-list-btn.active { background: rgba(108,92,231,.15); }
+        .gemini-list-icon { font-size: 20px; display: flex; align-items: center; justify-content: center; width: 24px; color: #a4a4c1; }
+        .gemini-list-btn.active .gemini-list-icon { color: var(--c-primary); }
+        .gemini-list-content { flex: 1; }
+        .gemini-list-title { font-size: 14px; font-weight: 600; margin-bottom: 2px; color: #e0e0ff; }
+        .gemini-list-subtitle { font-size: 11px; color: #a4a4c1; }
+
+        /* INSERT button */
+        .btn-insert { background: linear-gradient(135deg, #27ae60, #2ecc71); color: #fff; border: none; border-radius: 8px; padding: 6px 16px; font-weight: 700; font-size: 11px; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 5px; }
+        .btn-insert:hover { background: linear-gradient(135deg, #219a52, #27ae60); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(39,174,96,.35); }
+        .btn-insert:active { transform: scale(0.97); }
+        .btn-insert.inserted { background: rgba(39,174,96,.2); color: #2ecc71; cursor: default; border: 1px solid rgba(39,174,96,.3); }
+        .btn-insert.inserted:hover { transform: none; box-shadow: none; }
+
+        /* Final Script Panel */
+        #final-script-panel { border-top: 1px solid rgba(39,174,96,.25); background: rgba(39,174,96,.04); transition: all 0.3s; }
+        #final-script-panel.collapsed .fs-content { display: none; }
+        #final-script-panel.collapsed .fs-collapse-icon { transform: rotate(-90deg); }
+        .fs-header { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; cursor: pointer; user-select: none; }
+        .fs-collapse-icon { transition: transform 0.2s; font-size: 10px; }
+        .fs-content { max-height: 180px; overflow-y: auto; padding: 0 12px 10px; font-size: 11px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: var(--c-text); }
+        .fs-empty { color: var(--c-muted); font-style: italic; padding: 6px 12px 10px; font-size: 11px; }
+        .fs-badge { display: inline-block; background: rgba(39,174,96,.2); color: #2ecc71; border-radius: 3px; padding: 1px 6px; font-size: 9px; font-weight: 900; text-transform: uppercase; margin-right: 6px; }
+    </style>
+</head>
+
+<body>
+<!-- ═══ TOP NAV ═══════════════════════════════════════════ -->
+<header class="flex justify-between items-center w-full px-6 shrink-0" style="height:58px;background:var(--c-surface);border-bottom:1px solid var(--c-border);z-index:50">
+    <div class="flex items-center gap-8">
+        <div class="text-xl font-black tracking-tighter">HYPEREDIT <span style="color:var(--c-primary)">AI</span></div>
+        <nav class="hidden md:flex items-center gap-6">
+            <button class="tab-btn text-xs font-bold uppercase tracking-widest active pb-0.5" onclick="switchTab('editor',this)">Editor</button>
+            <button class="tab-btn text-xs font-bold uppercase tracking-widest pb-0.5" onclick="switchTab('library',this)">Library</button>
+            <button class="tab-btn text-xs font-bold uppercase tracking-widest pb-0.5" onclick="switchTab('assets',this)">Assets</button>
+            <button class="tab-btn text-xs font-bold uppercase tracking-widest pb-0.5" onclick="openExport()">Export</button>
+        </nav>
+    </div>
+    <div class="flex items-center gap-3">
+        <!-- API status -->
+        <div class="flex items-center gap-1.5">
+            <div id="api-dot" title="API status" class="w-2 h-2 rounded-full" style="background:#e74c3c"></div>
+            <span id="api-lbl" class="text-xs" style="color:var(--c-muted)">Checking…</span>
+        </div>
+        <button class="btn-primary px-4 py-1.5 text-xs" onclick="openSettings()">⚙️ Settings</button>
+        <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm cursor-pointer" style="background:var(--c-bright);border:1px solid rgba(108,92,231,.4)">👤</div>
+    </div>
+</header>
+
+<!-- ═══ MAIN WORKSPACE ═══════════════════════════════════ -->
+<main class="flex flex-1 overflow-hidden gap-3 p-3" style="min-height:0">
+
+    <!-- ── LEFT SIDEBAR ─────────────────────────────── -->
+    <aside id="left-panel" class="shrink-0 flex flex-col overflow-hidden" style="width:255px">
+        <div class="p-3 shrink-0" style="border-bottom:1px solid var(--c-border)">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-9 h-9 rounded-lg flex items-center justify-center text-lg shrink-0" style="background:rgba(108,92,231,.2)">📂</div>
+                <div>
+                    <div class="text-sm font-bold">Current Project</div>
+                    <div class="text-xs" style="color:var(--c-muted)">Untitled Sequence</div>
+                </div>
+            </div>
+            <button class="w-full py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 btn-primary" onclick="triggerImport()">
+                ＋ Import Media
+            </button>
+        </div>
+
+        <!-- Hidden file inputs -->
+        <input type="file" id="video-file-input" accept=".mp4,.mov,.avi,.mkv,.webm" multiple class="hidden" onchange="handleVideoUpload(this)"/>
+        <input type="file" id="audio-file-input" accept=".mp3,.wav,.aac,.flac,.m4a,.ogg" multiple class="hidden" onchange="handleAudioUpload(this)"/>
+
+        <div class="flex-1 overflow-y-auto p-3 flex flex-col gap-4" style="scrollbar-width:thin;min-height:0">
+            <!-- MEDIA -->
+            <div>
+                <div class="text-xs font-black uppercase tracking-widest mb-2 pb-1.5" style="color:var(--c-primary);border-bottom:1px solid var(--c-border)">📹 Media</div>
+                <div id="media-list" class="grid grid-cols-2 gap-2">
+                    <div class="aspect-video rounded-xl flex items-center justify-center text-2xl" style="background:var(--c-low);border:1px dashed var(--c-border)">🎞️</div>
+                    <div class="aspect-video rounded-xl flex items-center justify-center text-2xl" style="background:var(--c-low);border:1px dashed var(--c-border)">🎞️</div>
+                </div>
+            </div>
+            <!-- AUDIO -->
+            <div>
+                <div class="flex items-center justify-between mb-2 pb-1.5" style="border-bottom:1px solid var(--c-border)">
+                    <div class="text-xs font-black uppercase tracking-widest" style="color:var(--c-muted)">🎵 Audio</div>
+                    <button class="text-xs font-bold" style="color:var(--c-primary);background:none;border:none;cursor:pointer" onclick="document.getElementById('audio-file-input').click()">+ Add</button>
+                </div>
+                <div id="audio-list" class="flex flex-col gap-1.5"><div class="text-xs text-center py-2" style="color:var(--c-muted)">Loading…</div></div>
+            </div>
+            <!-- MORE TOOLS -->
+            <div class="rounded-xl flex items-center justify-center py-3 text-xs font-black uppercase cursor-pointer transition-all"
+                style="border:1px dashed var(--c-border);color:var(--c-muted);background:var(--c-low)"
+                onmouseover="this.style.borderColor='var(--c-primary)'" onmouseout="this.style.borderColor='var(--c-border)'">
+                More tools…
+            </div>
+        </div>
+
+        <!-- BOTTOM STATUS -->
+        <div class="p-3 shrink-0" style="border-top:1px solid var(--c-border)">
+            <div class="flex items-center justify-between text-xs mb-1.5" style="color:var(--c-muted)">
+                <span>☁️ Storage</span><span id="storage-lbl" class="font-bold">—</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="storage-bar" style="width:0%"></div></div>
+            <button class="mt-2.5 text-xs transition-all w-full text-left" style="background:none;border:none;color:var(--c-muted);cursor:pointer"
+                onmouseover="this.style.color='var(--c-primary)'" onmouseout="this.style.color='var(--c-muted)'"
+                onclick="showDbStatus()">❓ DB Status</button>
+        </div>
+    </aside>
+
+    <!-- ── CENTER EDITOR ─────────────────────────────── -->
+    <div class="flex-1 flex flex-col overflow-hidden gap-2 min-w-0" style="min-height:0">
+
+        <!-- TAB: EDITOR -->
+        <div id="tab-editor" class="flex flex-col flex-1 overflow-hidden gap-2" style="min-height:0">
+
+            <!-- VIDEO PREVIEW -->
+            <div class="flex-1 flex items-center justify-center p-2 overflow-hidden" style="min-height:0">
+                <div id="video-preview-box" style="max-width:900px;width:100%">
+                    <div id="video-placeholder" class="flex flex-col items-center gap-3" style="color:var(--c-muted)">
+                        <span style="font-size:3rem">🎬</span>
+                        <span class="text-sm italic">Import a video to begin</span>
+                    </div>
+                    <video id="main-video" controls class="hidden" style="width:100%;height:100%;object-fit:contain"></video>
+                </div>
+            </div>
+
+            <!-- PLAYBACK BAR -->
+            <div class="shrink-0 flex items-center justify-between px-5 py-2 rounded-xl" style="background:var(--c-surface);border:1px solid var(--c-border)">
+                <div class="font-black text-sm italic" style="color:var(--c-primary)">AI<sup style="font-size:9px">+</sup></div>
+                <div class="flex items-center gap-5">
+                    <button onclick="skipBack()" style="background:none;border:none;color:var(--c-muted);cursor:pointer;font-size:18px;transition:color .15s" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='var(--c-muted)'">⏮</button>
+                    <button id="pb-btn" onclick="togglePlay()" style="background:var(--c-primary);border:none;color:#fff;width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:14px;font-weight:bold;box-shadow:0 4px 14px rgba(108,92,231,.4);transition:all .15s">▶</button>
+                    <button onclick="skipForward()" style="background:none;border:none;color:var(--c-muted);cursor:pointer;font-size:18px;transition:color .15s" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='var(--c-muted)'">⏭</button>
+                </div>
+                <div id="pb-time" class="font-mono text-xs" style="color:var(--c-muted)">00:00 / 00:00</div>
+            </div>
+
+            <!-- TIMELINE -->
+            <div class="shrink-0 rounded-xl flex flex-col relative" style="background:var(--c-surface);border:1px solid var(--c-border);padding:10px">
+                <!-- Zoom Controls -->
+                <div class="absolute top-2 right-2 flex items-center gap-2 z-20 rounded-md px-2 py-1" style="background:var(--c-low); border:1px solid var(--c-border)">
+                    <button class="text-xs hover:text-white" style="color:var(--c-muted);background:none;border:none;cursor:pointer" onclick="setZoom(S.zoom - 0.5)">➖</button>
+                    <span id="zoom-lbl" class="text-xs font-mono w-6 text-center" style="color:var(--c-primary)">1.0x</span>
+                    <button class="text-xs hover:text-white" style="color:var(--c-muted);background:none;border:none;cursor:pointer" onclick="setZoom(S.zoom + 0.5)">➕</button>
+                </div>
+
+                <div class="flex">
+                    <!-- Fixed Track Headers -->
+                    <div class="w-24 shrink-0 flex flex-col pt-6 z-10" style="background:var(--c-surface);border-right:1px solid rgba(49,49,77,.3)">
+                        <div class="h-6 -mt-6 flex items-center pl-2 text-xs font-black uppercase tracking-widest" style="color:var(--c-muted)">Ruler</div>
+                        <div class="h-9 mb-1.5 flex items-center pl-3 text-xs font-bold uppercase tracking-wider" style="color:var(--c-muted)">Text</div>
+                        <div class="h-11 mb-1.5 flex items-center pl-3 text-xs font-bold uppercase tracking-wider" style="color:var(--c-muted)">Media</div>
+                        <div class="h-9 flex items-center pl-3 text-xs font-bold uppercase tracking-wider" style="color:var(--c-muted)">Audio</div>
+                    </div>
+                    
+                    <!-- Scrollable Tracks Area -->
+                    <div class="flex-1 overflow-x-auto relative" id="timeline-scroll" style="scrollbar-width:thin">
+                        <div id="timeline-content" class="relative pb-1 cursor-pointer" style="min-width:100%; width:100%" onclick="seekFromTimeline(event)">
+                            <div class="playhead" id="playhead" style="left:0px"><div class="playhead-handle"></div></div>
+                            
+                            <!-- Ruler -->
+                            <div class="h-6 mb-2 relative" style="border-bottom:1px solid var(--c-border)">
+                                <div id="ruler" class="relative h-full w-full"></div>
+                            </div>
+                            
+                            <!-- Tracks wrapper -->
+                            <div id="tracks-wrapper" class="relative flex flex-col">
+                                <div class="h-9 mb-1.5 rounded-r-lg overflow-hidden relative" style="background:var(--c-low);border:1px solid rgba(49,49,77,.5);border-left:none" id="track-text"></div>
+                                <div class="h-11 mb-1.5 rounded-r-lg overflow-hidden relative" style="background:var(--c-low);border:1px solid rgba(49,49,77,.5);border-left:none" id="track-media"></div>
+                                <div class="h-9 rounded-r-lg overflow-hidden relative" style="background:var(--c-low);border:1px solid rgba(49,49,77,.5);border-left:none" id="track-audio"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: LIBRARY -->
+        <div id="tab-library" class="hidden flex-1 flex flex-col gap-0 rounded-xl relative overflow-hidden" style="background:var(--c-surface);border:1px solid var(--c-border);min-height:0">
+            <!-- Header -->
+            <div class="p-6 shrink-0 z-10" style="background: linear-gradient(180deg, rgba(108,92,231,0.15) 0%, transparent 100%); border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <h2 class="text-2xl font-black mb-1">🎵 Audio Library</h2>
+                <p class="text-xs mb-4" style="color:var(--c-muted)">Your sound effects & background audio tracks.</p>
+                <div class="flex gap-3">
+                    <button class="btn-primary" style="padding: 10px 24px; border-radius: 24px;" onclick="document.getElementById('audio-file-input').click()">+ Upload Tracks</button>
+                    <button class="btn-ghost" style="padding: 10px 24px; border-radius: 24px;" onclick="seedAudioLibrary()">🌱 Seed AI Database</button>
+                </div>
+            </div>
+            
+            <div id="seed-progress" class="hidden px-6 pt-4 shrink-0">
+                <div class="progress-bar mb-1"><div class="progress-fill anim-pulse" style="width:100%"></div></div>
+                <div class="text-xs text-center anim-pulse" style="color:var(--c-primary)">Gemini AI is analysing audio files…</div>
+            </div>
+            
+            <!-- ── 24h Break Banner ── -->
+            <div id="daily-break-banner" class="hidden px-6 py-3 shrink-0 mx-4 mt-3 rounded-xl" style="background:rgba(231,76,60,.1);border:1px solid rgba(231,76,60,.35)">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">🛑</span>
+                    <div>
+                        <div class="text-xs font-bold" style="color:#e74c3c">24-Hour Rest Active</div>
+                        <div id="daily-break-msg" class="text-xs" style="color:#e74c3c">Daily API quota reached. Seeder will resume after the rest period.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- List Area -->
+            <div class="flex-1 overflow-y-auto px-6 pb-24 pt-4" style="scrollbar-width:thin">
+                <div id="upload-processing-row" class="hidden music-row mb-2" style="background: rgba(108,92,231,0.1); border: 1px dashed var(--c-primary);">
+                    <div class="music-thumb"><div class="w-5 h-5 border-2 border-indigo-400 border-t-transparent rounded-full spin"></div></div>
+                    <div class="flex flex-col gap-1">
+                        <div class="text-sm font-bold" style="color:var(--c-primary)">Uploading & Processing...</div>
+                        <div class="text-xs" style="color:var(--c-muted)">Extracting duration and syncing...</div>
+                    </div>
+                    <div class="text-xs font-mono" style="color:var(--c-muted)">--:--</div>
+                </div>
+                
+                <div class="text-xs font-bold uppercase tracking-widest mb-3 pl-4" style="color:var(--c-muted)">Tracks for you</div>
+                <div id="lib-audio-table" class="flex flex-col gap-1"></div>
+                
+                <div class="mt-8 pt-6" style="border-top:1px solid rgba(255,255,255,0.05)">
+                    <div class="text-xs font-bold uppercase tracking-widest mb-3 pl-4" style="color:var(--c-muted)">AI Database</div>
+                    <div id="lib-db-table" class="text-xs pl-4" style="color:var(--c-muted)">Loading…</div>
+                </div>
+            </div>
+            
+            <!-- Global Music Player (Bottom Bar) -->
+            <div id="global-music-player" class="global-player">
+                <div class="flex items-center gap-4 w-1/4">
+                    <div class="w-12 h-12 rounded bg-indigo-900 flex items-center justify-center text-xl shrink-0 shadow-lg">🎵</div>
+                    <div class="flex flex-col min-w-0">
+                        <div id="gmp-title" class="text-sm font-bold truncate">Select a track</div>
+                        <div class="text-xs truncate" style="color:var(--c-primary)">HyperEdit Library</div>
+                    </div>
+                </div>
+                
+                <div class="flex flex-col items-center flex-1 max-w-2xl px-4">
+                    <div class="flex items-center gap-6 mb-1">
+                        <button class="text-lg hover:text-white transition-colors" style="color:var(--c-muted)">⏮</button>
+                        <button id="gmp-play-btn" class="w-8 h-8 rounded-full flex items-center justify-center text-sm bg-white text-black hover:scale-105 transition-transform" onclick="toggleGlobalPlay()">▶</button>
+                        <button class="text-lg hover:text-white transition-colors" style="color:var(--c-muted)">⏭</button>
+                    </div>
+                    <div class="flex items-center w-full gap-3 text-xs font-mono" style="color:var(--c-muted)">
+                        <span id="gmp-curr">0:00</span>
+                        <div id="gmp-progress-bar" class="player-waveform-bar" onclick="seekGlobalPlayer(event)">
+                            <div id="gmp-progress-fill" class="player-waveform-fill"></div>
+                            <div id="gmp-progress-knob" class="player-waveform-knob"></div>
+                        </div>
+                        <span id="gmp-total">0:00</span>
+                    </div>
+                </div>
+                
+                <div class="w-1/4 flex justify-end items-center gap-3 text-lg" style="color:var(--c-muted)">
+                    <span class="cursor-pointer hover:text-white">🔈</span>
+                    <div class="w-20 h-1 rounded bg-gray-700"><div class="w-full h-full bg-white rounded"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: ASSETS -->
+        <div id="tab-assets" class="hidden flex-1 overflow-hidden flex items-center justify-center rounded-xl" style="background:var(--c-surface);border:1px solid var(--c-border)">
+            <div class="text-center" style="color:var(--c-muted)">
+                <div class="text-5xl mb-4">🗂️</div>
+                <div class="text-sm font-bold">Assets Panel</div>
+                <div class="text-xs mt-1">Coming soon</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── RIGHT AI PANEL ────────────────────────────── -->
+    <aside id="right-panel" class="shrink-0 flex flex-col overflow-hidden relative" style="width:310px;min-height:0">
+
+        <!-- Chat Sidebar -->
+        <div id="chat-sidebar" class="chat-sidebar">
+            <div class="p-4 border-b border-[var(--c-border)] flex items-center justify-between">
+                <button class="btn-primary flex-1 text-xs flex items-center justify-center gap-2 mr-2" onclick="newChat()">
+                    <span>➕</span> New Chat
+                </button>
+                <button onclick="toggleChatSidebar()" class="text-lg transition-all" style="background:none;border:none;color:var(--c-muted);cursor:pointer;padding:4px" onmouseover="this.style.color='var(--c-primary)'" onmouseout="this.style.color='var(--c-muted)'" title="Close Sidebar">✕</button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-3" style="scrollbar-width:thin">
+                <div class="text-xs font-bold uppercase tracking-widest mb-2 pl-1" style="color:var(--c-muted)">Recent Chats</div>
+                <div id="chat-history-list" class="flex flex-col">
+                    <!-- History items injected here -->
+                </div>
+            </div>
+            <div class="p-3 border-t border-[var(--c-border)]">
+                <div class="text-xs font-bold uppercase tracking-widest mb-2 pl-1" style="color:var(--c-muted)">Persona Settings</div>
+                <div class="text-[10px] mb-2" style="color:var(--c-muted)">Tell AI about you to customize script generation.</div>
+                <div class="flex flex-col gap-1.5">
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button id="persona-male" class="text-xs py-1.5 px-2 rounded-lg border cursor-pointer transition-all hover:border-indigo-400" style="background:var(--c-low);border:1px solid var(--c-border);color:var(--c-muted)" onclick="fillCreatorInfo('male')">👨 Male</button>
+                        <button id="persona-female" class="text-xs py-1.5 px-2 rounded-lg border cursor-pointer transition-all hover:border-indigo-400" style="background:var(--c-low);border:1px solid var(--c-border);color:var(--c-muted)" onclick="fillCreatorInfo('female')">👩 Female</button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button id="persona-solo" class="text-xs py-1.5 px-1 rounded-lg border cursor-pointer transition-all hover:border-indigo-400" style="background:var(--c-low);border:1px solid var(--c-border);color:var(--c-muted)" onclick="fillCreatorInfo('solo')">🎭 Solo</button>
+                        <button id="persona-small-team" class="text-xs py-1.5 px-1 rounded-lg border cursor-pointer transition-all hover:border-indigo-400" style="background:var(--c-low);border:1px solid var(--c-border);color:var(--c-muted)" onclick="fillCreatorInfo('small-team')">👥 2-3</button>
+                        <button id="persona-big-team" class="text-xs py-1.5 px-1 rounded-lg border cursor-pointer transition-all hover:border-indigo-400" style="background:var(--c-low);border:1px solid var(--c-border);color:var(--c-muted)" onclick="fillCreatorInfo('big-team')">👨‍👩‍👦 4+</button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button id="persona-room-only" class="text-xs py-1.5 px-1 rounded-lg border cursor-pointer transition-all hover:border-indigo-400" style="background:var(--c-low);border:1px solid var(--c-border);color:var(--c-muted)" onclick="fillCreatorInfo('room-only')">🏠 Room</button>
+                        <button id="persona-streets" class="text-xs py-1.5 px-1 rounded-lg border cursor-pointer transition-all hover:border-indigo-400" style="background:var(--c-low);border:1px solid var(--c-border);color:var(--c-muted)" onclick="fillCreatorInfo('streets')">🏘️ Streets</button>
+                        <button id="persona-full-city" class="text-xs py-1.5 px-1 rounded-lg border cursor-pointer transition-all hover:border-indigo-400" style="background:var(--c-low);border:1px solid var(--c-border);color:var(--c-muted)" onclick="fillCreatorInfo('full-city')">🌆 City</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Header + mode toggle -->
+        <div class="px-4 pt-3 pb-2 shrink-0 relative" style="border-bottom:1px solid var(--c-border)">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleChatSidebar()" class="text-lg transition-all" style="background:none;border:none;color:var(--c-muted);cursor:pointer"
+                        onmouseover="this.style.color='var(--c-primary)'" onmouseout="this.style.color='var(--c-muted)'" title="History & Settings">☰</button>
+                    <span class="text-xs font-black uppercase tracking-widest italic" style="color:var(--c-primary)">AI Responses</span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button id="chat-max-btn" onclick="toggleChatMaximize()" class="text-xs transition-all" style="background:none;border:none;color:var(--c-muted);cursor:pointer;font-size:14px"
+                        onmouseover="this.style.color='var(--c-primary)'" onmouseout="this.style.color='var(--c-muted)'" title="Maximize chat">⛶</button>
+                </div>
+            </div>
+            <!-- Chat mode selector (Dropdown) moved to chat input area -->
+            <!-- Mode description -->
+            <div id="mode-desc" class="text-xs mt-2 leading-relaxed" style="color:var(--c-muted)">
+                <span id="mode-desc-text">Casual chat — not saved, AI won't execute edits.</span>
+            </div>
+
+        </div>
+
+        <!-- Analyze controls -->
+        <div class="px-4 py-2.5 shrink-0 flex flex-col gap-2" style="border-bottom:1px solid var(--c-border)">
+            <div class="flex items-center gap-3">
+                <label class="text-xs font-bold uppercase tracking-wider shrink-0" style="color:var(--c-muted)">Mode:</label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-xs font-bold">
+                    <input type="radio" name="edit-mode" value="suggest" checked onchange="setEditMode(this.value)"> Suggest
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-xs font-bold">
+                    <input type="radio" name="edit-mode" value="auto" onchange="setEditMode(this.value)"> Auto Edit
+                </label>
+            </div>
+            <button class="btn-primary w-full flex items-center justify-center gap-2" onclick="triggerAnalysis()" id="analyze-btn">
+                ✨ Analyze Video
+            </button>
+            <button class="btn-ghost w-full text-xs" id="clear-editor-btn" onclick="clearEditor()" style="display:none">
+                🗑 Clear Editor
+            </button>
+        </div>
+
+        <!-- Analysis progress -->
+        <div id="analysis-progress" class="hidden px-4 py-2 shrink-0" style="border-bottom:1px solid var(--c-border)">
+            <div class="text-xs font-bold mb-1 anim-pulse" style="color:var(--c-primary)">🔍 Analyzing…</div>
+            <div class="progress-bar mb-1"><div class="progress-fill anim-pulse" style="width:100%"></div></div>
+            <div id="analysis-status" class="text-xs" style="color:var(--c-muted)">Uploading to Gemini AI…</div>
+            <button onclick="stopAnalysis()" class="btn-ghost text-xs mt-1.5 w-full" style="color:#e74c3c;border-color:#e74c3c">⛔ Stop</button>
+        </div>
+
+        <!-- Chat history -->
+        <div class="flex-1 overflow-y-auto p-3 flex flex-col gap-2.5" id="chat-history" style="scrollbar-width:thin;min-height:0"></div>
+
+        <!-- Final Script Panel -->
+        <div id="final-script-panel" class="shrink-0 collapsed">
+            <div class="fs-header" onclick="toggleFinalScriptPanel()">
+                <span class="text-xs font-bold" style="color:#2ecc71"><span class="fs-badge">📋 FINAL SCRIPT</span><span id="fs-status" style="font-size:10px;color:var(--c-muted);font-weight:400">(empty)</span></span>
+                <div class="flex items-center gap-2">
+                    <button id="fs-clear-btn" class="hidden text-xs" style="background:none;border:1px solid #e74c3c;color:#e74c3c;border-radius:4px;padding:1px 6px;cursor:pointer;font-size:9px" onclick="event.stopPropagation();clearFinalScript()" title="Clear final script">✕ Clear</button>
+                    <span class="fs-collapse-icon" style="color:var(--c-muted)">▼</span>
+                </div>
+            </div>
+            <div id="fs-empty-msg" class="fs-empty">No script saved yet. Click <strong>📥 Insert</strong> on an AI-generated script to save it here.</div>
+            <div id="fs-text" class="fs-content hidden"></div>
+        </div>
+
+        <!-- Chat input -->
+        <div class="p-3 shrink-0" style="border-top:1px solid var(--c-border)">
+            <!-- Script mode hint -->
+            <div id="script-hint" class="hidden text-xs mb-2 px-2 py-1.5 rounded-lg" style="background:rgba(39,174,96,.07);border:1px solid rgba(39,174,96,.25);color:#2ecc71">
+                🎬 Script mode: AI will <strong>execute</strong> your editing commands on the timeline.
+            </div>
+            <!-- Image Attachment Preview -->
+            <div id="chat-image-preview-container" class="hidden px-2 pt-2 pb-0">
+                <div class="relative inline-block mt-1">
+                    <img id="chat-image-preview" src="" class="rounded-lg border border-[var(--c-border)] shadow-md" style="max-height: 60px; max-width: 100px; object-fit: cover;">
+                    <button onclick="removeChatImage()" class="absolute -top-2 -right-2 text-white rounded-full w-4 h-4 flex items-center justify-center text-[10px] cursor-pointer" style="background:#e74c3c; border:1px solid #c0392b" title="Remove image">✕</button>
+                </div>
+            </div>
+
+            <div class="relative mt-2 shrink-0">
+                <!-- Gemini Bottom Sheet Menu -->
+                <div id="mobile-plus-menu" class="hidden absolute bottom-full left-0 mb-3 gemini-bottom-sheet z-50 transition-all">
+                    <div class="gemini-sheet-handle"></div>
+                    
+                    <!-- Top Circle Buttons -->
+                    <div class="flex items-start justify-around mb-5">
+                        <button class="gemini-circle-btn" onclick="document.getElementById('chat-image-upload').click(); toggleMobilePlusMenu()">
+                            <div class="gemini-circle-icon">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                            </div>
+                            <div class="gemini-circle-text">Files</div>
+                        </button>
+                        <button class="gemini-circle-btn" onclick="document.getElementById('chat-image-upload').click(); toggleMobilePlusMenu()">
+                            <div class="gemini-circle-icon">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                            </div>
+                            <div class="gemini-circle-text">Photos</div>
+                        </button>
+                    </div>
+                    
+                    <div class="w-full h-px bg-white/10 my-2"></div>
+                    
+                    <!-- Bottom List Options (Modes) -->
+                    <button id="mode-btn-temp" class="gemini-list-btn" onclick="setChatMode('temp'); toggleMobilePlusMenu()">
+                        <div class="gemini-list-icon">💬</div>
+                        <div class="gemini-list-content">
+                            <div class="gemini-list-title">Temp Mode</div>
+                            <div class="gemini-list-subtitle">No history saved</div>
+                        </div>
+                    </button>
+                    <button id="mode-btn-script" class="gemini-list-btn" onclick="setChatMode('script'); toggleMobilePlusMenu()">
+                        <div class="gemini-list-icon">🎬</div>
+                        <div class="gemini-list-content">
+                            <div class="gemini-list-title">Script Mode</div>
+                            <div class="gemini-list-subtitle">Execute editing commands</div>
+                        </div>
+                    </button>
+                    <button id="mode-btn-creator" class="gemini-list-btn" onclick="setChatMode('creator'); toggleMobilePlusMenu()">
+                        <div class="gemini-list-icon">✨</div>
+                        <div class="gemini-list-content">
+                            <div class="gemini-list-title">Script Creator</div>
+                            <div class="gemini-list-subtitle">Cinematic scripts & prompts</div>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- The actual input box -->
+                <div class="gemini-input-container">
+                    <!-- Plus Button -->
+                    <button class="gemini-icon-btn" onclick="toggleMobilePlusMenu(event)">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    </button>
+
+                    <textarea id="chat-input" class="gemini-textarea" placeholder="Ask AI…" rows="1" onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendChat(); }" oninput="this.style.height = 'auto'; this.style.height = this.scrollHeight + 'px'"></textarea>
+
+                    <!-- Send Button -->
+                    <button class="gemini-icon-btn" onclick="sendChat()" style="color:var(--c-primary)">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </button>
+                </div>
+
+                <input type="file" id="chat-image-upload" class="hidden" accept=".jpg, .jpeg, .png" onchange="handleChatImageUpload(event)">
+            </div>
+        </div>
+    </aside>
+</main>
+
+<!-- ═══ SETTINGS MODAL ═══════════════════════════════════ -->
+<div id="settings-modal" class="hidden fixed inset-0 z-[9999] overflow-y-auto" style="background:var(--c-bg)">
+    <!-- Header -->
+    <div class="sticky top-0 px-6 py-4 flex items-center justify-between border-b" style="background:rgba(12,12,33,0.9); backdrop-filter:blur(8px); border-color:var(--c-border); z-index:10;">
+        <h2 class="text-2xl font-black tracking-tight">⚙️ Settings</h2>
+        <button onclick="closeSettings()" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors" style="color:var(--c-muted); font-size:24px;">✕</button>
+    </div>
+
+    <!-- Content Container -->
+    <div class="max-w-5xl mx-auto px-6 py-8 md:py-12">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
+            
+            <!-- Left Column: General Settings -->
+            <div class="flex flex-col gap-8">
+                <!-- API & Model Section -->
+                <section class="p-6 rounded-2xl" style="background:var(--c-surface); border:1px solid var(--c-border)">
+                    <h3 class="text-lg font-bold mb-6 flex items-center gap-2"><span class="text-xl">🤖</span> AI Engine</h3>
+                    
+                    <div class="mb-5">
+                        <label class="text-xs font-bold uppercase tracking-wider mb-2 block" style="color:var(--c-muted)">🔑 Gemini API Key</label>
+                        <div id="api-key-status" class="text-xs mb-2"></div>
+                        <input type="password" id="settings-api-key" placeholder="AIza… (get from aistudio.google.com/apikey)" class="w-full" style="background:var(--c-low);border:1px solid var(--c-border2);color:var(--c-text);border-radius:12px;padding:12px 16px;font-size:14px;outline:none"/>
+                    </div>
+                    
+                    <div class="mb-5">
+                        <label class="text-xs font-bold uppercase tracking-wider mb-2 block" style="color:var(--c-muted)">🧠 Model Name</label>
+                        <input type="text" id="settings-model" placeholder="gemini-2.5-flash" class="w-full" style="background:var(--c-low);border:1px solid var(--c-border2);color:var(--c-text);border-radius:12px;padding:12px 16px;font-size:14px;outline:none"/>
+                        <div class="text-xs mt-2" style="color:var(--c-muted)">Recommended: <span class="font-mono text-[10px] bg-black/30 px-1 rounded">gemini-2.5-flash</span> or <span class="font-mono text-[10px] bg-black/30 px-1 rounded">gemini-2.0-pro</span></div>
+                    </div>
+
+                    <div class="mt-6 pt-6 border-t" style="border-color:var(--c-border)">
+                        <label class="flex items-center gap-3 cursor-pointer group">
+                            <input type="checkbox" id="settings-autoplay" class="w-5 h-5 rounded border-gray-600" style="accent-color:var(--c-primary); background:var(--c-low)"/>
+                            <span class="text-sm font-bold group-hover:text-white transition-colors" style="color:var(--c-muted)">Auto-play all clips sequentially</span>
+                        </label>
+                    </div>
+                </section>
+                
+                <!-- Auto-Seed Schedule Section -->
+                <section class="p-6 rounded-2xl" style="background:var(--c-surface); border:1px solid var(--c-border)">
+                    <h3 class="text-lg font-bold mb-2 flex items-center gap-2" style="color:#27ae60"><span class="text-xl">⏰</span> Auto-Seed Schedule</h3>
+                    <div class="text-xs mb-6 leading-relaxed" style="color:var(--c-muted)">AI will automatically analyze new audio files ONLY at this scheduled time (recommended: low-traffic hours). Manual <span class="font-bold">"🌱 Seed AI Database"</span> always works regardless of this setting.</div>
+                    
+                    <div class="flex items-center gap-3 p-4 rounded-xl" style="background:var(--c-low); border:1px solid var(--c-border2)">
+                        <div class="flex flex-col">
+                            <label class="text-[10px] uppercase font-bold text-gray-500 mb-1 ml-1">Hour</label>
+                            <input type="number" id="settings-seed-hour" min="0" max="23" placeholder="23" class="w-20" style="background:var(--c-surface);border:1px solid var(--c-border2);color:var(--c-text);border-radius:8px;padding:12px;font-size:16px;font-weight:bold;outline:none;text-align:center"/>
+                        </div>
+                        <span class="text-2xl font-black mt-4" style="color:var(--c-muted)">:</span>
+                        <div class="flex flex-col">
+                            <label class="text-[10px] uppercase font-bold text-gray-500 mb-1 ml-1">Minute</label>
+                            <input type="number" id="settings-seed-minute" min="0" max="59" placeholder="58" class="w-20" style="background:var(--c-surface);border:1px solid var(--c-border2);color:var(--c-text);border-radius:8px;padding:12px;font-size:16px;font-weight:bold;outline:none;text-align:center"/>
+                        </div>
+                        <div class="flex-1 ml-2 text-xs font-medium" style="color:var(--c-muted)">
+                            24-hour format.<br>Default is 23:58.
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Column: Rate Limit & Actions -->
+            <div class="flex flex-col gap-8">
+                <!-- Rate Limit Controls Section -->
+                <section class="p-6 rounded-2xl" style="background:var(--c-surface); border:1px solid var(--c-border)">
+                    <h3 class="text-lg font-bold mb-6 flex items-center gap-2" style="color:#e67e22"><span class="text-xl">⚡</span> Rate Limit Controls</h3>
+                    
+                    <div class="flex flex-col gap-5">
+                        <div>
+                            <div class="flex justify-between items-end mb-2">
+                                <label class="text-sm font-bold" style="color:var(--c-text)">Max Retries Per Model</label>
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-black/30 text-gray-400">1 - 10</span>
+                            </div>
+                            <input type="number" id="settings-max-retries" min="1" max="10" placeholder="3" class="w-full" style="background:var(--c-low);border:1px solid var(--c-border2);color:var(--c-text);border-radius:10px;padding:10px 14px;font-size:14px;outline:none"/>
+                            <div class="text-xs mt-1.5" style="color:var(--c-muted)">How many 429 attempts before switching to a fallback model.</div>
+                        </div>
+                        
+                        <div>
+                            <div class="flex justify-between items-end mb-2">
+                                <label class="text-sm font-bold" style="color:var(--c-text)">Rest Duration <span class="text-xs font-normal text-gray-400">(minutes)</span></label>
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-black/30 text-gray-400">1 - 60</span>
+                            </div>
+                            <input type="number" id="settings-rest-duration" min="1" max="60" placeholder="5" class="w-full" style="background:var(--c-low);border:1px solid var(--c-border2);color:var(--c-text);border-radius:10px;padding:10px 14px;font-size:14px;outline:none"/>
+                            <div class="text-xs mt-1.5" style="color:var(--c-muted)">Minutes to pause operations after all models are exhausted.</div>
+                        </div>
+                        
+                        <div>
+                            <div class="flex justify-between items-end mb-2">
+                                <label class="text-sm font-bold" style="color:var(--c-text)">Max Daily Breaks</label>
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-black/30 text-gray-400">1 - 20</span>
+                            </div>
+                            <input type="number" id="settings-max-breaks" min="1" max="20" placeholder="3" class="w-full" style="background:var(--c-low);border:1px solid var(--c-border2);color:var(--c-text);border-radius:10px;padding:10px 14px;font-size:14px;outline:none"/>
+                            <div class="text-xs mt-1.5" style="color:var(--c-muted)">Number of short breaks allowed before taking a forced 24h rest.</div>
+                        </div>
+                        
+                        <div id="settings-break-status" class="text-xs mt-2 hidden px-3 py-2.5 rounded-lg border flex items-start gap-2" style="background:rgba(231,76,60,.08);border-color:rgba(231,76,60,.3);color:#e74c3c">
+                            <span>⚠️</span> <span class="flex-1">Status text...</span>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Save / Cancel Actions -->
+                <div class="flex gap-4 mt-auto pt-4">
+                    <button class="btn-ghost flex-1 py-4 text-sm font-bold rounded-xl" onclick="closeSettings()">Cancel</button>
+                    <button class="btn-primary flex-1 py-4 text-sm font-bold rounded-xl" onclick="saveSettings()">✅ Save Changes</button>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+</div>
+
+<!-- ═══ EXPORT MODAL ═════════════════════════════════════ -->
+<div id="export-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+        <div class="flex items-center justify-between mb-5">
+            <h2 class="text-base font-black">📤 Export Video</h2>
+            <button onclick="closeExport()" style="background:none;border:none;color:var(--c-muted);cursor:pointer;font-size:18px">✕</button>
+        </div>
+        <div id="export-links" class="flex flex-col gap-3 mb-4"></div>
+        <button class="btn-ghost w-full" onclick="closeExport()">Close</button>
+    </div>
+</div>
+
+<!-- ═══ TOAST ════════════════════════════════════════════ -->
+<div id="toast">🔔</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════════════════ -->
+<script>
+const API = 'http://localhost:8000';
+
+// ─── App state ────────────────────────────────────────────
+const S = {
+    videos:     [],          // [{name,path,duration,duration_sec,thumbnail_b64}]
+    timelineClips: [],       // ordered array of video objects added to timeline
+    selected:   null,        // currently selected video name
+    results:    {},          // { videoName: {sequenced,audio_results,final_video,analysis} }
+    editMode:   'suggest',
+    chatMode:   'general',   // 'general' | 'script' | 'creator'
+    analyzing:  false,
+    totalDur:   60,
+    timelineBaseDur: 60,
+    zoom:       1.0,
+    autoPlayAll: false,
+    currentClipIndex: 0,
+    _seekTarget: null,   // {clipIndex, localTime, accum, autoPlay}
+    _bestFlags: [],
+    // Script Creator state
+    creatorInfo: { gender: '', team: '', area: '' },
+    creatorStage: 'idea',  // 'idea' | 'generating'
+    _creatorAbort: null,
+};
+
+function addToTimeline(name, e) {
+    if(e) e.stopPropagation();
+    const v = S.videos.find(x=>x.name===name);
+    if(v) {
+        S.timelineClips.push(v);
+        const sum = S.timelineClips.reduce((acc, c) => acc + c.duration_sec, 0);
+        S.totalDur = Math.max(1, sum);
+        S.timelineBaseDur = S.totalDur;
+        S.results['timeline'] = null; // reset analysis
+        updateTimeline();
+        toast(`Added ${name} to timeline`, 'success');
+    }
+}
+
+function deleteMedia(name, e) {
+    if(e) e.stopPropagation();
+    S.videos = S.videos.filter(v => v.name !== name);
+    // Remove from timeline as well
+    S.timelineClips = S.timelineClips.filter(v => v.name !== name);
+    const sum = S.timelineClips.reduce((acc, c) => acc + c.duration_sec, 0);
+    S.totalDur = Math.max(1, sum);
+    S.timelineBaseDur = S.totalDur;
+    S.results['timeline'] = null; // reset analysis
+    if (S.selected === name) {
+        S.selected = S.videos.length ? S.videos[0].name : null;
+        updatePlayer();
+    }
+    renderMediaList();
+    updateTimeline();
+    toast(`Deleted ${name}`, 'info');
+}
+
+function removeFromTimeline(index, e) {
+    if(e) e.stopPropagation();
+    S.timelineClips.splice(index, 1);
+    const sum = S.timelineClips.reduce((acc, c) => acc + c.duration_sec, 0);
+    S.totalDur = Math.max(1, sum);
+    S.timelineBaseDur = S.totalDur;
+    S.results['timeline'] = null; // reset analysis
+    updateTimeline();
+    toast(`Removed clip from timeline`, 'info');
+}
+
+function setZoom(z){
+    S.zoom=Math.max(1, Math.min(10, z));
+    document.getElementById('zoom-lbl').textContent=S.zoom.toFixed(1)+'x';
+    updateTimeline();
+}
+
+// ─── Toast ────────────────────────────────────────────────
+let _tt;
+function toast(msg, type='info', ms=3500){
+    const t=document.getElementById('toast');
+    t.textContent=msg; t.className=`show ${type}`;
+    clearTimeout(_tt); _tt=setTimeout(()=>t.className='',ms);
+}
+
+// ─── Fetch helper ─────────────────────────────────────────
+async function api(path, opts={}){
+    try{
+        const r=await fetch(API+path,{headers:{'Content-Type':'application/json'},...opts});
+        if(!r.ok){const e=await r.json().catch(()=>({detail:r.statusText}));console.error(e);return null;}
+        return await r.json();
+    }catch(e){console.error(e);return null;}
+}
+
+// ─── Tabs ─────────────────────────────────────────────────
+function switchTab(tab, btn){
+    ['editor','library','assets'].forEach(id=>{
+        const el=document.getElementById('tab-'+id);
+        if(el) el.classList.toggle('hidden', id!==tab);
+    });
+    document.querySelectorAll('.tab-btn').forEach(b=>{b.classList.remove('active');b.style.color='var(--c-muted)';});
+    if(btn) btn.classList.add('active');
+    if(tab==='library') loadLibraryTab();
+}
+
+// ─── API Status ───────────────────────────────────────────
+async function checkApiStatus(){
+    const cfg=await api('/api/config');
+    const dot=document.getElementById('api-dot');
+    const lbl=document.getElementById('api-lbl');
+    if(!cfg){dot.style.background='#e74c3c';lbl.textContent='Backend offline';return;}
+    if(cfg.is_configured){
+        dot.style.background='#27ae60';
+        lbl.textContent=`✓ ${cfg.model}`;
+    }else{
+        dot.style.background='#e67e22';
+        lbl.textContent='Key needed';
+    }
+}
+
+// ─── Settings modal ───────────────────────────────────────
+async function openSettings(){
+    document.getElementById('settings-modal').classList.remove('hidden');
+    document.getElementById('settings-autoplay').checked = S.autoPlayAll;
+    const cfg=await api('/api/config');
+    if(cfg){
+        const st=document.getElementById('api-key-status');
+        if(cfg.is_configured){st.textContent=`✅ Connected: ${cfg.masked_key}`;st.style.color='#27ae60';}
+        else{st.textContent='⚠️ Not configured';st.style.color='#e67e22';}
+        document.getElementById('settings-model').value=cfg.model||'';
+        
+        // Rate-limit settings
+        document.getElementById('settings-max-retries').value = cfg.max_model_retries || 3;
+        document.getElementById('settings-rest-duration').value = cfg.rest_duration_min || 5;
+        document.getElementById('settings-max-breaks').value = cfg.max_daily_breaks || 3;
+        
+        // 24h break status
+        const breakEl = document.getElementById('settings-break-status');
+        if (cfg.daily_rest_until && cfg.daily_rest_until > Date.now()/1000) {
+            const until = new Date(cfg.daily_rest_until * 1000).toLocaleString();
+            breakEl.classList.remove('hidden');
+            breakEl.innerHTML = `🛑 24h rest active until ${until}<br>Breaks used: ${cfg.daily_breaks_used}/${cfg.max_daily_breaks}`;
+        } else {
+            breakEl.classList.add('hidden');
+            if (cfg.daily_breaks_used > 0) {
+                breakEl.classList.remove('hidden');
+                breakEl.innerHTML = `📊 Daily breaks: ${cfg.daily_breaks_used}/${cfg.max_daily_breaks}`;
+                breakEl.style.background = 'rgba(230,126,34,.08)';
+                breakEl.style.borderColor = 'rgba(230,126,34,.3)';
+                breakEl.style.color = '#e67e22';
+            }
+        }
+        
+        // Scheduled seed time
+        document.getElementById('settings-seed-hour').value = cfg.seed_schedule_hour ?? 23;
+        document.getElementById('settings-seed-minute').value = cfg.seed_schedule_minute ?? 58;
+    }
+}
+function closeSettings(){document.getElementById('settings-modal').classList.add('hidden');}
+async function saveSettings(){
+    S.autoPlayAll = document.getElementById('settings-autoplay').checked;
+    const key=document.getElementById('settings-api-key').value.trim();
+    const mdl=document.getElementById('settings-model').value.trim();
+    const body={};
+    if(key) body.api_key=key;
+    if(mdl) body.model=mdl;
+    
+    // Rate-limit settings
+    const maxRetries = parseInt(document.getElementById('settings-max-retries').value);
+    const restDuration = parseInt(document.getElementById('settings-rest-duration').value);
+    const maxBreaks = parseInt(document.getElementById('settings-max-breaks').value);
+    if (!isNaN(maxRetries) && maxRetries >= 1) body.max_model_retries = maxRetries;
+    if (!isNaN(restDuration) && restDuration >= 1) body.rest_duration_min = restDuration;
+    if (!isNaN(maxBreaks) && maxBreaks >= 1) body.max_daily_breaks = maxBreaks;
+    
+    // Scheduled seed time
+    const seedHour = parseInt(document.getElementById('settings-seed-hour').value);
+    const seedMin = parseInt(document.getElementById('settings-seed-minute').value);
+    if (!isNaN(seedHour) && seedHour >= 0 && seedHour <= 23) body.seed_schedule_hour = seedHour;
+    if (!isNaN(seedMin) && seedMin >= 0 && seedMin <= 59) body.seed_schedule_minute = seedMin;
+    
+    if(!Object.keys(body).length){
+        toast('✅ Settings saved!','success');
+        closeSettings();
+        return;
+    }
+    const r=await api('/api/config',{method:'POST',body:JSON.stringify(body)});
+    if(r&&r.success){toast('✅ Settings saved!','success');closeSettings();checkApiStatus();}
+    else toast('❌ Save failed','error');
+}
+
+// ─── Export modal ─────────────────────────────────────────
+function openExport(){
+    document.getElementById('export-modal').classList.remove('hidden');
+    const el=document.getElementById('export-links');
+    el.innerHTML='';
+    let found=false;
+    Object.entries(S.results).forEach(([name,d])=>{
+        if(d.final_video){
+            found=true;
+            el.innerHTML+=`<a href="${API}/api/video/stream?path=${encodeURIComponent(d.final_video)}" download="hyperedit_${name}"
+                class="btn-primary flex items-center justify-center gap-2" style="text-decoration:none">⬇️ Download ${esc(name)}</a>`;
+        }
+    });
+    if(!found) el.innerHTML='<p class="text-xs" style="color:var(--c-muted)">No assembled videos yet. Use Auto Edit mode and run analysis.</p>';
+}
+function closeExport(){document.getElementById('export-modal').classList.add('hidden');}
+
+// ─── Import video ─────────────────────────────────────────
+function triggerImport(){document.getElementById('video-file-input').click();}
+
+async function handleVideoUpload(input){
+    const files=[...input.files];
+    if(!files.length) return;
+    for(const f of files){
+        if(S.videos.find(v=>v.name===f.name)) continue;
+        toast(`📤 Uploading ${f.name}…`,'info',8000);
+        const form=new FormData();
+        form.append('file',f);
+        try{
+            const r=await fetch(`${API}/api/video/upload`,{method:'POST',body:form});
+            if(!r.ok){const e=await r.json().catch(()=>({detail:r.statusText}));toast(`❌ ${e.detail||'Upload failed'}`,'error');continue;}
+            const d=await r.json();
+            S.videos.push(d);
+            if(!S.selected) S.selected=d.name;
+            toast(`✅ ${f.name} imported!`,'success');
+        }catch(e){toast(`❌ ${e.message}`,'error');}
+    }
+    input.value='';
+    renderMediaList();
+    updatePlayer();
+    updateTimeline();
+    document.getElementById('clear-editor-btn').style.display='block';
+}
+
+function renderMediaList(){
+    const c=document.getElementById('media-list');
+    
+    // Ensure the container is a grid
+    c.className = 'grid grid-cols-2 gap-x-2 gap-y-4';
+    
+    if(!S.videos.length){
+        c.innerHTML=`
+            <div class="aspect-video rounded-md flex items-center justify-center text-2xl" style="background:var(--c-low);border:1px dashed var(--c-border)">🎞️</div>
+            <div class="aspect-video rounded-md flex items-center justify-center text-2xl" style="background:var(--c-low);border:1px dashed var(--c-border)">🎞️</div>`;
+        return;
+    }
+    c.innerHTML = S.videos.map((v,i)=>{
+        const on=v.name===S.selected;
+        const img=v.thumbnail_b64
+            ?`<img src="data:image/jpeg;base64,${v.thumbnail_b64}" class="w-full h-full object-cover"/>`
+            :`<div class="text-3xl flex items-center justify-center w-full h-full">🎞️</div>`;
+        
+        return `
+        <div class="flex flex-col gap-1 w-full group cursor-pointer" onclick="selectVideo('${esc(v.name)}')">
+            <div class="relative w-full aspect-video rounded-md overflow-hidden bg-black transition-all ${on ? 'ring-2 ring-primary' : 'ring-1 ring-transparent hover:ring-[var(--c-border)]'}">
+                ${img}
+                
+                <!-- Duration pill -->
+                <div class="absolute bottom-1.5 left-1.5 bg-white text-black px-1.5 py-0.5 rounded text-[10px] font-medium leading-none shadow-sm">
+                    ${v.duration}
+                </div>
+                
+                <!-- Add to timeline button (Visible on hover) -->
+                <button class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-base transition-all opacity-0 group-hover:opacity-100 z-10" 
+                    style="background:var(--c-primary);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,0.5)"
+                    onclick="addToTimeline('${esc(v.name)}', event)"
+                    onmouseover="this.style.transform='translate(-50%, -50%) scale(1.1)'"
+                    onmouseout="this.style.transform='translate(-50%, -50%) scale(1)'"
+                    title="Add to Timeline">➕</button>
+                    
+                <!-- Delete media button (Visible on hover) -->
+                <button class="absolute top-1 right-1 w-6 h-6 rounded flex items-center justify-center text-xs transition-all opacity-0 group-hover:opacity-100 z-10" 
+                    style="background:#e74c3c;color:#fff;box-shadow:0 2px 4px rgba(0,0,0,0.5)"
+                    onclick="deleteMedia('${esc(v.name)}', event)"
+                    onmouseover="this.style.transform='scale(1.15)'"
+                    onmouseout="this.style.transform='scale(1)'"
+                    title="Delete Media">✕</button>
+            </div>
+            
+            <!-- Details below thumbnail -->
+            <div class="flex items-center justify-between gap-1 px-0.5 w-full">
+                <div class="text-[11px] truncate flex-1" style="color:var(--c-text)" title="${esc(v.name)}">${esc(v.name.split('.')[0])}</div>
+                ${on 
+                    ? `<div class="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-bold shrink-0" style="background:var(--c-primary);color:#fff;">✓</div>` 
+                    : `<div class="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-bold shrink-0" style="background:var(--c-muted);color:var(--c-surface);">✓</div>`
+                }
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function selectVideo(name){S.selected=name;renderMediaList();updatePlayer();updateTimeline();}
+
+function updatePlayer(){
+    const vid=document.getElementById('main-video');
+    const ph=document.getElementById('video-placeholder');
+    const r=S.results['timeline'];
+    
+    vid.onended = null;
+    
+    if(r && r.final_video){
+        vid.src=`${API}/api/video/stream?path=${encodeURIComponent(r.final_video)}`;
+        vid.muted = false;
+        vid.classList.remove('hidden');
+        ph.classList.add('hidden');
+        vid.onloadedmetadata=()=>{updateTimeline();};
+    }else if(S.timelineClips.length > 0) {
+        S.currentClipIndex = 0;
+        playClipSequence();
+        vid.classList.remove('hidden');
+        ph.classList.add('hidden');
+    }else{
+        // preview selected video
+        const v=S.videos.find(x=>x.name===S.selected);
+        if(v){
+            vid.src=`${API}/api/video/stream?path=${encodeURIComponent(v.path)}`;
+            vid.classList.remove('hidden');
+            ph.classList.add('hidden');
+        }else{
+            vid.src='';vid.classList.add('hidden');ph.classList.remove('hidden');
+        }
+    }
+}
+
+function playClipSequence() {
+    const vid = document.getElementById('main-video');
+    if(S.currentClipIndex >= S.timelineClips.length) {
+        vid.pause();
+        return;
+    }
+    const c = S.timelineClips[S.currentClipIndex];
+    vid.src = `${API}/api/video/stream?path=${encodeURIComponent(c.path)}`;
+    vid.muted = !!c.is_muted;
+    
+    const playCurrent = () => {
+        vid.play().catch(e => {
+            console.warn('Play blocked:', e);
+        });
+    };
+    
+    // Wait for video to load before playing
+    vid.onloadedmetadata = playCurrent;
+    vid.onended = () => {
+        if (!S.autoPlayAll) return;
+        S.currentClipIndex++;
+        playClipSequence();
+    };
+}
+
+// ─── Playback ─────────────────────────────────────────────
+const vid=()=>document.getElementById('main-video');
+const fmt=s=>isNaN(s)||!isFinite(s)?'00:00':`${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+
+function togglePlay(){
+    const v=vid();
+    if(!v||!v.src){toast('No video loaded','info');return;} 
+    if(v.paused) {
+        if(S.timelineClips.length > 0 && !S.results['timeline']?.final_video && S.currentClipIndex >= S.timelineClips.length) {
+            S.currentClipIndex = 0;
+            playClipSequence();
+        } else {
+            v.play().catch(e=>console.warn(e));
+        }
+    } else {
+        v.pause();
+    }
+}
+
+function skipBack(){seekAndPlay(Math.max(0, getGlobalTime()-5));}
+function skipForward(){seekAndPlay(Math.min(S.totalDur, getGlobalTime()+5));}
+
+function seekTo(s) {
+    const v = vid();
+    if (!v) return;
+    const r = S.results['timeline'];
+    if (r && r.final_video) {
+        v.currentTime = s;
+    } else if (S.timelineClips.length > 0) {
+        let accum = 0;
+        for (let i = 0; i < S.timelineClips.length; i++) {
+            const c = S.timelineClips[i];
+            if (s >= accum && s < accum + c.duration_sec) {
+                const localTime = s - accum;
+                // Save seek target — interval will apply it when video is ready
+                S._seekTarget = { clipIndex: i, localTime: localTime, accum: accum, autoPlay: false }; // timeline click = no auto-play
+                S.currentClipIndex = i;
+                v.pause();
+                v.src = `${API}/api/video/stream?path=${encodeURIComponent(c.path)}`;
+                // Attach clean onended for continuing sequence
+                v.onended = () => {
+                    if (!S.autoPlayAll) return;
+                    S.currentClipIndex++;
+                    if (S.currentClipIndex < S.timelineClips.length) {
+                        const nextClip = S.timelineClips[S.currentClipIndex];
+                        v.src = `${API}/api/video/stream?path=${encodeURIComponent(nextClip.path)}`;
+                        v.onloadedmetadata = () => {
+                            v.currentTime = 0;
+                            v.play().catch(e => console.warn(e));
+                        };
+                    }
+                };
+                return;
+            }
+            accum += c.duration_sec;
+        }
+        if (s >= S.totalDur) {
+            S.currentClipIndex = S.timelineClips.length;
+            S._seekTarget = null;
+            v.pause();
+        }
+    } else {
+        v.currentTime = s;
+    }
+}
+
+function seekFromTimeline(e) {
+    const tc = document.getElementById('timeline-content');
+    if (!tc) return;
+    const rect = tc.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const pct = Math.max(0, Math.min(1, x / tc.offsetWidth));
+    const dur = S.totalDur || 60;
+    seekTo(pct * dur);
+}
+
+function seekAndPlay(s){
+    const v=vid();
+    if(!v) return;
+    const r=S.results['timeline'];
+    if(r && r.final_video) {
+        v.currentTime=s; v.play().catch(e=>console.warn(e));
+    } else if (S.timelineClips.length > 0) {
+        let accum = 0;
+        for (let i = 0; i < S.timelineClips.length; i++) {
+            const c = S.timelineClips[i];
+            if (s >= accum && s < accum + c.duration_sec) {
+                const localTime = s - accum;
+                S.currentClipIndex = i;
+                S._seekTarget = { clipIndex: i, localTime: localTime, accum: accum, autoPlay: true };
+                v.src = `${API}/api/video/stream?path=${encodeURIComponent(c.path)}`;
+                // Attach clean onended for continuing sequence
+                v.onended = () => {
+                    if (!S.autoPlayAll) return;
+                    S.currentClipIndex++;
+                    if (S.currentClipIndex < S.timelineClips.length) {
+                        const nextClip = S.timelineClips[S.currentClipIndex];
+                        v.src = `${API}/api/video/stream?path=${encodeURIComponent(nextClip.path)}`;
+                        v.onloadedmetadata = () => {
+                            v.currentTime = 0;
+                            v.play().catch(e => console.warn(e));
+                        };
+                    }
+                };
+                return;
+            }
+            accum += c.duration_sec;
+        }
+        if(s >= S.totalDur) {
+            S.currentClipIndex = S.timelineClips.length;
+            S._seekTarget = null;
+            v.pause();
+        }
+    } else {
+        v.currentTime=s; v.play().catch(e=>console.warn(e));
+    }
+}
+
+function getGlobalTime() {
+    const v = vid();
+    if(!v || !v.src) return 0;
+    const r = S.results['timeline'];
+    // When final_video exists, v.currentTime is in the concatenated video's timebase.
+    // But we always render ruler in baseDur timebase. Since concatenation preserves
+    // total duration, v.currentTime maps correctly to baseDur.
+    if (r && r.final_video) return v.currentTime;
+    if (S.timelineClips.length > 0) {
+        if(S.currentClipIndex >= S.timelineClips.length) return S.totalDur;
+        let accum = 0;
+        for(let i=0; i<S.currentClipIndex; i++) accum += S.timelineClips[i].duration_sec;
+        // If seek is pending, return seek position instead of raw (unloaded) currentTime
+        if(S._seekTarget) {
+            return S._seekTarget.accum + S._seekTarget.localTime;
+        }
+        const ct = isFinite(v.currentTime) ? v.currentTime : 0;
+        const nominalDur = S.timelineClips[S.currentClipIndex].duration_sec;
+        const realDur = isFinite(v.duration) && v.duration > 0 ? v.duration : nominalDur;
+        // Map actual video time to nominal box width timeframe
+        const safeCt = (ct / realDur) * nominalDur;
+        return accum + Math.min(safeCt, nominalDur);
+    }
+    return v.currentTime;
+}
+
+setInterval(()=>{
+    const v=vid(),btn=document.getElementById('pb-btn'),t=document.getElementById('pb-time'),ph=document.getElementById('playhead'),tc=document.getElementById('timeline-content');
+    if(v&&v.src){
+        if(btn) btn.textContent=v.paused?'▶':'⏸';
+        
+        // 🎯 Apply pending seek when video metadata is loaded (readyState >= 1)
+        if(S._seekTarget && v.readyState >= 1) {
+            const st = S._seekTarget;
+            S.currentClipIndex = st.clipIndex;
+            
+            const nominalDur = S.timelineClips[st.clipIndex].duration_sec;
+            const realDur = isFinite(v.duration) && v.duration > 0 ? v.duration : nominalDur;
+            const mappedLocal = (st.localTime / nominalDur) * realDur;
+            
+            v.currentTime = mappedLocal;
+            // Auto-play only if seekAndPlay requested it (not timeline click)
+            if(st.autoPlay) {
+                v.play().catch(e => console.warn(e));
+            }
+            S._seekTarget = null; // clear after applying
+        }
+        
+        const globalTime = getGlobalTime();
+        const baseDur = S.timelineBaseDur || S.totalDur || 60;
+        // 🎯 CRITICAL: Always use baseDur when timeline clips exist — ruler also uses baseDur.
+        // Never use v.duration because concatenated video may have slightly different length.
+        const dur = S.timelineClips.length > 0 ? baseDur : (v.duration || baseDur);
+        if(t) t.textContent=`${fmt(globalTime)} / ${fmt(dur)}`;
+        if(ph&&tc&&dur>0){
+            const tw=tc.offsetWidth;
+            const pct = Math.max(0, Math.min(1, globalTime / dur));
+            ph.style.left = (pct * tw) + 'px';
+            
+            if(!v.paused){
+                const scroll=document.getElementById('timeline-scroll');
+                if(scroll){
+                    const phLeft=parseFloat(ph.style.left);
+                    const scrollLeft=scroll.scrollLeft;
+                    const viewWidth=scroll.clientWidth;
+                    if(phLeft > scrollLeft + viewWidth - 50) {
+                        scroll.scrollLeft = phLeft - viewWidth/2;
+                    } else if (phLeft < scrollLeft) {
+                        scroll.scrollLeft = phLeft - 50;
+                    }
+                }
+            }
+            
+            // ⛳ Render best-segment flags on the ruler if available
+            _renderFlags(tc, dur, tw);
+        }
+    }
+},150);
+
+// ═══ FLAG MAKERS for best segments ═══════════════════
+function _getBestFlags() {
+    const r = S.results['timeline'];
+    if (!r || !r.sequenced) return [];
+    const baseDur = S.timelineBaseDur || S.totalDur || 60;
+    return r.sequenced.map(c => {
+        const s = pts(c.use_start || c.start || '0:00');
+        const e = pts(c.use_end || c.end || '0:00');
+        const mid = (s + e) / 2;
+        return {
+            id: c.id,
+            pos: mid / baseDur,
+            label: `#${c.id}`,
+            color: c.best_segment ? '#f1c40f' : '#6c5ce7',
+            description: c.description || ''
+        };
+    });
+}
+
+function _renderFlags(tc, dur, tw) {
+    if (!tc) return;
+    // Remove old flag markers (but keep playhead)
+    let flagContainer = document.getElementById('flag-markers');
+    if (!flagContainer) {
+        flagContainer = document.createElement('div');
+        flagContainer.id = 'flag-markers';
+        flagContainer.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:25';
+        tc.appendChild(flagContainer);
+    }
+    
+    const flags = S._bestFlags && S._bestFlags.length > 0 ? S._bestFlags : _getBestFlags();
+    if (S.results['timeline']?.sequenced && flags.length > 0) {
+        S._bestFlags = flags;
+        flagContainer.innerHTML = flags.map(f => {
+            const x = f.pos * 100;
+            return `<div style="position:absolute;top:0;left:${x}%;width:0;height:0" title="${esc(f.description)}">
+                <div style="position:absolute;top:2px;left:-5px;font-size:11px;filter:drop-shadow(0 0 3px rgba(0,0,0,0.8))">⛳</div>
+                <div style="position:absolute;top:16px;left:-12px;font-size:7px;font-weight:900;color:${f.color};background:rgba(0,0,0,0.6);padding:0 3px;border-radius:2px;white-space:nowrap">${f.label}</div>
+            </div>`;
+        }).join('');
+    } else {
+        flagContainer.innerHTML = '';
+    }
+}
+
+// ─── Audio library ────────────────────────────────────────
+
+// Global audio state
+let currentPlayingAudio = null;
+let audioAnimFrame = null;
+
+function toggleAudioPreview(filename, containerId) {
+    let player = document.getElementById('global-audio-player');
+    if (!player) {
+        player = document.createElement('audio');
+        player.id = 'global-audio-player';
+        document.body.appendChild(player);
+    }
+    
+    // Stop currently playing
+    if (currentPlayingAudio === filename && !player.paused) {
+        player.pause();
+        return;
+    }
+    
+    // Reset any old active states
+    document.querySelectorAll('.audio-play-btn').forEach(b => {
+        b.innerHTML = '▶';
+        b.style.opacity = '0';
+    });
+    
+    player.src = `${API}/api/audio/file/${encodeURIComponent(filename)}`;
+    player.play().catch(e => console.warn("Audio play blocked", e));
+    currentPlayingAudio = filename;
+    
+    const btn = document.getElementById(`btn-${containerId}`);
+    const progress = document.getElementById(`progress-${containerId}`);
+    if(btn) { btn.innerHTML = '⏸'; btn.style.opacity = '1'; }
+    
+    player.onpause = () => {
+        if (currentPlayingAudio === filename && btn) {
+            btn.innerHTML = '▶';
+            btn.style.opacity = '';
+        }
+    };
+    
+    player.onended = () => {
+        if (currentPlayingAudio === filename && btn) {
+            btn.innerHTML = '▶';
+            btn.style.opacity = '';
+            if(progress) progress.style.width = '0%';
+        }
+    };
+    
+    const updateProgress = () => {
+        if (currentPlayingAudio === filename && !player.paused) {
+            const pct = (player.currentTime / player.duration) * 100;
+            if (progress) progress.style.width = `${pct}%`;
+            audioAnimFrame = requestAnimationFrame(updateProgress);
+        }
+    };
+    if (audioAnimFrame) cancelAnimationFrame(audioAnimFrame);
+    updateProgress();
+}
+
+async function loadAudioList(){
+    const d=await api('/api/audio/list');
+    const c=document.getElementById('audio-list');
+    
+    c.className = 'grid grid-cols-2 gap-x-2 gap-y-4';
+    
+    if(!d||!d.files.length){
+        c.innerHTML='<div class="col-span-2 text-xs text-center py-2" style="color:var(--c-muted)">No audio files yet</div>';
+        return;
+    }
+    
+    c.innerHTML=d.files.slice(0,6).map((f, i)=>{
+        const safeId = `audio-item-${i}`;
+        const dur = f.duration || '0:00';
+        return `
+        <div class="flex flex-col gap-1 w-full group cursor-pointer" onclick="toggleAudioPreview('${esc(f.name)}', '${safeId}')">
+            <div class="relative w-full aspect-video rounded-md overflow-hidden transition-all ring-1 ring-transparent hover:ring-[var(--c-border)]" style="background:#e0e7ff;">
+                <!-- Audio graphbar base -->
+                <div class="absolute inset-0 flex items-center px-2 z-0">
+                    <div class="w-full h-[2px] bg-indigo-200 relative overflow-hidden rounded">
+                        <!-- Interactive progress fill -->
+                        <div id="progress-${safeId}" class="absolute top-0 left-0 h-full bg-indigo-500" style="width:0%; transition: width 0.1s linear"></div>
+                    </div>
+                </div>
+                
+                <!-- Play/Pause Button Overlay -->
+                <div class="absolute inset-0 flex items-center justify-center z-10">
+                    <button id="btn-${safeId}" class="audio-play-btn w-8 h-8 rounded-full flex items-center justify-center text-sm transition-all opacity-0 group-hover:opacity-100" 
+                        style="background:var(--c-primary);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,0.5)">▶</button>
+                </div>
+                
+                <!-- Duration pill -->
+                <div class="absolute bottom-1.5 left-1.5 bg-white text-black px-1.5 py-0.5 rounded text-[10px] font-medium leading-none shadow-sm border border-gray-200 z-10">
+                    ${dur}
+                </div>
+            </div>
+            
+            <!-- Details below thumbnail -->
+            <div class="flex items-center justify-between gap-1 px-0.5 w-full">
+                <div class="text-[11px] truncate flex-1" style="color:var(--c-text)" title="${esc(f.name)}">${esc(f.name.split('.')[0])}</div>
+                <div class="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-bold shrink-0" style="background:var(--c-muted);color:var(--c-surface);">✓</div>
+            </div>
+        </div>`;
+    }).join('');
+    
+    if(d.count>6){
+        c.innerHTML += `<div class="col-span-2 text-xs text-center font-bold mt-1" style="color:var(--c-primary)">+${d.count-6} more</div>`;
+    }
+    
+    const totalKB=d.files.reduce((a,f)=>a+f.size_kb,0);
+    const pct=Math.min(100,(totalKB/(5*1024*1024))*100);
+    document.getElementById('storage-bar').style.width=pct+'%';
+    document.getElementById('storage-lbl').textContent=totalKB>1024?`${(totalKB/1024).toFixed(1)} MB`:`${totalKB.toFixed(0)} KB`;
+}
+
+let gmpAudio = null;
+let gmpFrame = null;
+let gmpCurrentFile = null;
+
+function formatDur(sec) {
+    if (!sec || isNaN(sec)) return "0:00";
+    const m = Math.floor(sec/60), s = Math.floor(sec%60);
+    return `${m}:${s.toString().padStart(2,'0')}`;
+}
+
+async function handleAudioUpload(input){
+    const files=[...input.files];if(!files.length)return;
+    
+    // Show processing row in library
+    const pr = document.getElementById('upload-processing-row');
+    if(pr) pr.classList.remove('hidden');
+    
+    const form=new FormData();files.forEach(f=>form.append('files',f));
+    toast(`📤 Uploading ${files.length} audio file(s)…`,'info',5000);
+    try{
+        const r=await fetch(`${API}/api/audio/upload`,{method:'POST',body:form});
+        const d=await r.json();
+        toast(`✅ ${d.count} file(s) saved!`,'success');
+        input.value='';
+        loadAudioList();
+        await loadLibraryTab();
+    }catch(e){toast(`❌ ${e.message}`,'error');}
+    
+    if(pr) pr.classList.add('hidden');
+}
+
+let libPollTimer = null;
+
+function generateWaveformSVG(seedStr) {
+    let hash = 0;
+    for(let i=0; i<seedStr.length; i++) hash = Math.imul(31, hash) + seedStr.charCodeAt(i) | 0;
+    let bars = '';
+    let random = (s) => { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; };
+    let r = hash || 12345;
+    for(let i=0; i<60; i++) {
+        r = random(r);
+        let height = 15 + Math.abs(r % 85); 
+        bars += `<rect x="${i*(100/60)}%" y="${(100-height)/2}%" width="1%" height="${height}%" rx="0.5" fill="currentColor" />`;
+    }
+    return `<svg preserveAspectRatio="none" viewBox="0 0 100 100" style="width:100%; height:100%; color:rgba(255,255,255,0.15)">${bars}</svg>`;
+}
+
+async function seedAudioLibrary(){
+    // Check 24h break first
+    const status = await api('/api/audio/seeder-status');
+    if (status && status.is_24h_break) {
+        toast('🛑 Cannot seed — 24h rest active. Check Settings for details.','error',5000);
+        return;
+    }
+    
+    const r=await api('/api/audio/seed',{method:'POST',body:'{}'});
+    if(r) {
+        toast('🌱 Background AI Seeding Started!','success',3000);
+        loadLibraryTab(); // Will trigger polling if processing
+    } else toast('❌ Seed failed — check API key','error');
+}
+
+async function loadLibraryTab(){
+    const tbl=document.getElementById('lib-audio-table');
+    // Show skeleton if empty
+    if(tbl.innerHTML.trim() === '' || tbl.innerHTML.includes('No audio')) {
+        tbl.innerHTML = `<div class="music-row skeleton" style="height:68px; border-color:transparent"></div><div class="music-row skeleton" style="height:68px; border-color:transparent; opacity:0.7"></div>`;
+    }
+
+    const d=await api('/api/audio/list');
+    let isAnyProcessing = false;
+    
+    // ── Poll 24h break status ──
+    const breakBanner = document.getElementById('daily-break-banner');
+    const breakMsg = document.getElementById('daily-break-msg');
+    try {
+        const seederStatus = await api('/api/audio/seeder-status');
+        if (seederStatus && seederStatus.is_24h_break) {
+            if (breakBanner) {
+                breakBanner.classList.remove('hidden');
+                const until = new Date((seederStatus.daily_rest_remaining_sec + Date.now()/1000) * 1000);
+                if (breakMsg) breakMsg.textContent = `Daily API quota reached. Seeder resumes after ${until.toLocaleString()}. Breaks: ${seederStatus.daily_breaks_used}/${seederStatus.daily_breaks_max}`;
+            }
+        } else if (breakBanner) {
+            breakBanner.classList.add('hidden');
+        }
+    } catch(e) { /* seeder-status endpoint may not exist yet */ }
+    
+    if(d&&d.files.length){
+        const files = d.files;
+        let isAnyProcessingLocal = false;
+        
+        // Handle resting banner
+        let restingBannerHtml = '';
+        if(d.is_resting) {
+            const min = Math.floor(d.rest_remaining_sec / 60);
+            const sec = d.rest_remaining_sec % 60;
+            const timeStr = `${min.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}`;
+            restingBannerHtml = `
+            <div class="music-row animate-fade-in" style="background:rgba(255,165,0,0.1); border-color:rgba(255,165,0,0.3); justify-content:center;" id="resting-banner">
+                <div class="flex items-center gap-3">
+                    <span class="text-xl">💤</span>
+                    <div class="flex flex-col">
+                        <span class="font-bold text-orange-400">AI is resting to prevent API limits</span>
+                        <span class="text-xs text-orange-300 opacity-80">Resuming automatically in ${timeStr}...</span>
+                    </div>
+                </div>
+            </div>`;
+            isAnyProcessingLocal = true; // keep polling
+        }
+        
+        // Decide whether to do a full render or soft update
+        // We do full render if file count doesn't match the number of rendered .music-row elements
+        // (excluding skeletons and resting banner)
+        const currentRows = tbl.querySelectorAll('.music-row:not(.skeleton):not(#resting-banner)');
+        const isInitialSkeleton = tbl.querySelector('.music-row.skeleton') !== null;
+        const needsFullRender = (currentRows.length !== files.length) || isInitialSkeleton;
+
+        if(needsFullRender) {
+            tbl.innerHTML = restingBannerHtml; // clear and start fresh
+            let index = 0;
+            const chunkSize = 8;
+            
+            function renderChunk() {
+                let chunkHtml = '';
+                for(let i=0; i<chunkSize && index < files.length; i++, index++) {
+                    const f = files[index];
+                    const title = f.name.split('.')[0];
+                    const dur = f.duration || '0:00';
+                    const isActive = gmpCurrentFile === f.name ? 'active' : '';
+                    
+                    if(f.is_processing) isAnyProcessingLocal = true;
+                    
+                    // Build Tags
+                    let tagsHtml = '';
+                    if(f.is_processing && d.is_resting) {
+                        tagsHtml = `<div class="flex items-center gap-2"><span class="text-xs text-orange-400">Paused</span></div>`;
+                    } else if(f.is_processing) {
+                        const statusText = d.seeder_status || "AI Analyzing...";
+                        const isError = statusText.includes('⚠️') || statusText.includes('❌');
+                        const color = isError ? 'var(--c-warning, #f39c12)' : 'var(--c-primary)';
+                        tagsHtml = `<div class="flex items-center gap-2">
+                            ${!isError ? '<div class="w-3 h-3 border-2 border-indigo-400 border-t-transparent rounded-full spin"></div>' : ''}
+                            <span class="text-xs truncate max-w-[200px]" style="color:${color}" title="${esc(statusText)}">${esc(statusText)}</span>
+                        </div>`;
+                    } else if (f.is_seeded && f.tags) {
+                        tagsHtml = `<div class="flex flex-wrap gap-1 justify-end">` + f.tags.map(t => `<span class="music-tag">${esc(t)}</span>`).join('') + `</div>`;
+                    } else {
+                        tagsHtml = `<div class="text-xs" style="color:var(--c-muted); opacity:0.5">Unprocessed</div>`;
+                    }
+                    
+                    // Middle section
+                    let centerHtml = '';
+                    if(f.is_processing && !d.is_resting) {
+                        centerHtml = `<div class="music-waveform-container skeleton" style="background:var(--c-primary); opacity:0.1"></div>`;
+                    } else if(f.is_processing && d.is_resting) {
+                        centerHtml = `<div class="music-waveform-container" style="background:rgba(255,165,0,0.1); border-radius:4px; border:1px dashed rgba(255,165,0,0.3)"></div>`;
+                    } else {
+                        centerHtml = `
+                        <div class="music-waveform-container">
+                            ${generateWaveformSVG(f.name)}
+                            <div class="music-waveform-fill" id="wave-fill-${esc(f.name)}"></div>
+                        </div>`;
+                    }
+                    
+                    chunkHtml += `
+                    <div class="music-row ${isActive} animate-fade-in" style="animation-delay: ${i*30}ms" id="row-${esc(f.name)}" onclick="playFromLibrary('${esc(f.name)}', '${esc(title)}')">
+                        <div class="music-thumb">🎵<div class="music-play-btn" id="play-btn-${esc(f.name)}">${gmpCurrentFile === f.name && gmpAudio && !gmpAudio.paused ? '⏸' : '▶'}</div></div>
+                        <div class="flex flex-col min-w-0">
+                            <div class="text-sm font-bold truncate">${esc(title)}</div>
+                            <div class="text-xs truncate flex items-center gap-2" style="color:var(--c-muted)">
+                                <span>${f.size_kb} KB</span><span class="w-1 h-1 rounded-full bg-gray-500"></span><span style="color:var(--c-primary)">${f.format}</span>
+                            </div>
+                        </div>
+                        <div id="center-col-${esc(f.name)}" class="w-full flex-grow">${centerHtml}</div>
+                        <div class="text-xs font-mono text-center" style="color:var(--c-muted)">
+                            <div>${dur}</div>
+                            ${f.is_seeded ? '<div style="font-size:9px; color:var(--c-primary)">120 BPM</div>' : ''}
+                        </div>
+                        <div class="flex items-center justify-end overflow-hidden" id="tags-col-${esc(f.name)}">${tagsHtml}</div>
+                    </div>`;
+                }
+                
+                if(chunkHtml) tbl.insertAdjacentHTML('beforeend', chunkHtml);
+                
+                if(index < files.length) {
+                    setTimeout(renderChunk, 50); 
+                } else {
+                    setupPolling(isAnyProcessingLocal);
+                }
+            }
+            renderChunk();
+        } else {
+            // Soft update: DO NOT clear innerHTML, just update resting banner and specific nodes
+            // First, handle the resting banner
+            const existingBanner = document.getElementById('resting-banner');
+            if(d.is_resting) {
+                if(!existingBanner) {
+                    tbl.insertAdjacentHTML('afterbegin', restingBannerHtml);
+                } else {
+                    const min = Math.floor(d.rest_remaining_sec / 60);
+                    const sec = d.rest_remaining_sec % 60;
+                    const timeStr = `${min.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}`;
+                    existingBanner.querySelector('.text-xs').textContent = `Resuming automatically in ${timeStr}...`;
+                }
+            } else if(existingBanner) {
+                existingBanner.remove();
+            }
+
+            // Update individual rows
+            files.forEach(f => {
+                if(f.is_processing) isAnyProcessingLocal = true;
+                
+                const tagsCol = document.getElementById(`tags-col-${esc(f.name)}`);
+                const centerCol = document.getElementById(`center-col-${esc(f.name)}`);
+                
+                if(tagsCol && centerCol) {
+                    let tagsHtml = '';
+                    if(f.is_processing && d.is_resting) {
+                        tagsHtml = `<div class="flex items-center gap-2"><span class="text-xs text-orange-400">Paused</span></div>`;
+                    } else if(f.is_processing) {
+                        const statusText = d.seeder_status || "AI Analyzing...";
+                        const isError = statusText.includes('⚠️') || statusText.includes('❌');
+                        const color = isError ? 'var(--c-warning, #f39c12)' : 'var(--c-primary)';
+                        tagsHtml = `<div class="flex items-center gap-2">
+                            ${!isError ? '<div class="w-3 h-3 border-2 border-indigo-400 border-t-transparent rounded-full spin"></div>' : ''}
+                            <span class="text-xs truncate max-w-[200px]" style="color:${color}" title="${esc(statusText)}">${esc(statusText)}</span>
+                        </div>`;
+                    } else if (f.is_seeded && f.tags) {
+                        tagsHtml = `<div class="flex flex-wrap gap-1 justify-end">` + f.tags.map(t => `<span class="music-tag">${esc(t)}</span>`).join('') + `</div>`;
+                    } else {
+                        tagsHtml = `<div class="text-xs" style="color:var(--c-muted); opacity:0.5">Unprocessed</div>`;
+                    }
+                    
+                    if(tagsCol.innerHTML !== tagsHtml) tagsCol.innerHTML = tagsHtml;
+                    
+                    if(f.is_processing && !d.is_resting) {
+                        centerCol.innerHTML = `<div class="music-waveform-container skeleton" style="background:var(--c-primary); opacity:0.1"></div>`;
+                    } else if(f.is_processing && d.is_resting) {
+                        centerCol.innerHTML = `<div class="music-waveform-container" style="background:rgba(255,165,0,0.1); border-radius:4px; border:1px dashed rgba(255,165,0,0.3)"></div>`;
+                    } else {
+                        // Only reset waveform if it was previously processing
+                        if(centerCol.innerHTML.includes('skeleton') || centerCol.innerHTML.includes('dashed')) {
+                            centerCol.innerHTML = `
+                            <div class="music-waveform-container">
+                                ${generateWaveformSVG(f.name)}
+                                <div class="music-waveform-fill" id="wave-fill-${esc(f.name)}"></div>
+                            </div>`;
+                        }
+                    }
+                }
+            });
+            setupPolling(isAnyProcessingLocal);
+        }
+
+        function setupPolling(processing) {
+            if (libPollTimer) clearTimeout(libPollTimer);
+            if (processing) {
+                libPollTimer = setTimeout(() => {
+                    if (document.getElementById('tab-library').classList.contains('hidden') === false) {
+                        loadLibraryTab();
+                    }
+                }, 2000);
+            }
+        }
+        
+    } else {
+        tbl.innerHTML='<div class="text-xs py-4 text-center" style="color:var(--c-muted)">No audio files yet.</div>';
+        if (libPollTimer) clearTimeout(libPollTimer);
+    }
+    
+    const db=await api('/api/db/status');
+    const dbl=document.getElementById('lib-db-table');
+    if(db){
+        if(db.status==='online'&&db.segments>0)
+            dbl.innerHTML=`<div class="flex gap-6 mb-2"><div class="text-center"><div class="text-2xl font-black" style="color:var(--c-primary)">${db.segments}</div><div class="text-xs" style="color:var(--c-muted)">Segments</div></div><div class="text-center"><div class="text-2xl font-black" style="color:var(--c-primary)">${db.audio_files}</div><div class="text-xs" style="color:var(--c-muted)">Audio Files</div></div></div><div class="text-xs" style="color:#27ae60">✅ ChromaDB online and seeded</div>`;
+        else if(db.status==='online') dbl.innerHTML='<div class="text-xs" style="color:var(--c-muted)">Database empty. Upload audio and click Seed.</div>';
+        else dbl.innerHTML=`<div class="text-xs" style="color:#e74c3c">⚠️ DB Offline: ${esc(db.error||'')}</div>`;
+    }
+}
+
+function playFromLibrary(filename, title) {
+    if(!gmpAudio) {
+        gmpAudio = new Audio();
+        document.body.appendChild(gmpAudio);
+    }
+    
+    const gmpPanel = document.getElementById('global-music-player');
+    const titleEl = document.getElementById('gmp-title');
+    const playBtn = document.getElementById('gmp-play-btn');
+    
+    // Toggle pause if clicking the same track
+    if(gmpCurrentFile === filename) {
+        if(gmpAudio.paused) {
+            gmpAudio.play();
+        } else {
+            gmpAudio.pause();
+        }
+        updateGlobalUI();
+        return;
+    }
+    
+    // Reset previous UI
+    document.querySelectorAll('.music-row').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.music-play-btn').forEach(el => el.textContent = '▶');
+    
+    gmpCurrentFile = filename;
+    gmpAudio.src = `${API}/api/audio/file/${encodeURIComponent(filename)}`;
+    gmpAudio.play().catch(e=>console.log(e));
+    
+    titleEl.textContent = title;
+    gmpPanel.classList.add('visible');
+    
+    const curRow = document.getElementById(`row-${filename}`);
+    if(curRow) curRow.classList.add('active');
+    
+    updateGlobalUI();
+    
+    gmpAudio.onpause = () => updateGlobalUI();
+    gmpAudio.onplay = () => updateGlobalUI();
+    gmpAudio.onended = () => {
+        const btn = document.getElementById(`play-btn-${filename}`);
+        if(btn) btn.textContent = '▶';
+        playBtn.textContent = '▶';
+        if(gmpFrame) cancelAnimationFrame(gmpFrame);
+        document.getElementById('gmp-progress-fill').style.width = '0%';
+    };
+    
+    startSyncLoop();
+}
+
+function updateGlobalUI() {
+    if(!gmpCurrentFile) return;
+    const playBtn = document.getElementById('gmp-play-btn');
+    const rowBtn = document.getElementById(`play-btn-${gmpCurrentFile}`);
+    
+    if(gmpAudio.paused) {
+        playBtn.textContent = '▶';
+        if(rowBtn) rowBtn.textContent = '▶';
+    } else {
+        playBtn.textContent = '⏸';
+        if(rowBtn) rowBtn.textContent = '⏸';
+    }
+}
+
+function toggleGlobalPlay() {
+    if(!gmpAudio || !gmpCurrentFile) return;
+    if(gmpAudio.paused) gmpAudio.play();
+    else gmpAudio.pause();
+}
+
+function seekGlobalPlayer(e) {
+    if(!gmpAudio || !gmpAudio.duration) return;
+    const bar = document.getElementById('gmp-progress-bar');
+    const rect = bar.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    gmpAudio.currentTime = pct * gmpAudio.duration;
+}
+
+function startSyncLoop() {
+    if(gmpFrame) cancelAnimationFrame(gmpFrame);
+    
+    const fill = document.getElementById('gmp-progress-fill');
+    const curr = document.getElementById('gmp-curr');
+    const tot = document.getElementById('gmp-total');
+    
+    const loop = () => {
+        if(gmpAudio && !gmpAudio.paused) {
+            const pct = (gmpAudio.currentTime / (gmpAudio.duration || 1)) * 100;
+            fill.style.width = `${pct}%`;
+            curr.textContent = formatDur(gmpAudio.currentTime);
+            tot.textContent = formatDur(gmpAudio.duration || 0);
+            
+            if(gmpCurrentFile) {
+                const waveFill = document.getElementById(`wave-fill-${gmpCurrentFile}`);
+                if(waveFill) waveFill.style.width = `${pct}%`;
+            }
+        }
+        gmpFrame = requestAnimationFrame(loop);
+    };
+    loop();
+}
+
+function toggleClipMute(idx, e) {
+    e.stopPropagation();
+    if(S.timelineClips[idx]) {
+        S.timelineClips[idx].is_muted = !S.timelineClips[idx].is_muted;
+        
+        // If this clip is currently playing, instantly apply mute state to the player
+        if(S.timelineClips.length > 0 && S.currentClipIndex === idx) {
+            const vid = document.getElementById('main-video');
+            if(vid) vid.muted = !!S.timelineClips[idx].is_muted;
+        }
+        
+        updateTimeline();
+    }
+}
+
+async function showDbStatus(){
+    const d=await api('/api/db/status');
+    if(!d){toast('Cannot reach backend','error');return;}
+    d.status==='online'?toast(`📊 DB: ${d.segments} segments, ${d.audio_files} audio files`,'success',4000):toast(`⚠️ DB offline: ${d.error}`,'error',4000);
+}
+
+// ─── Analysis ─────────────────────────────────────────────
+let _abort=null;
+function setEditMode(m){S.editMode=m;}
+
+async function triggerAnalysis(){
+    if(S.analyzing){toast('Analysis already running!','info');return;}
+    if(!S.timelineClips.length){toast('Add clips to timeline first!','info');return;}
+
+    const prog=document.getElementById('analysis-progress');
+    const stat=document.getElementById('analysis-status');
+    const btn=document.getElementById('analyze-btn');
+
+    S.analyzing=true;
+    prog.classList.remove('hidden');
+    btn.disabled=true; btn.textContent='⏳ Analyzing…';
+    stat.textContent='Uploading sequence to Gemini AI…';
+
+    addBubble('ai',`🔍 Analyzing sequence of <strong>${S.timelineClips.length}</strong> clip(s) — each clip analyzed separately for best results…`,'','');
+
+    try{
+        _abort=new AbortController();
+        const paths = S.timelineClips.map(c => c.path);
+        
+        // Update progress per-clip
+        S._analysisTotal = paths.length;
+        S._analysisDone = 0;
+        stat.textContent = `🎬 Processing clip 1/${paths.length} — uploading & analyzing…`;
+        
+        const r=await fetch(`${API}/api/video/analyze`,{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({video_paths: paths, mode:S.editMode}),
+            signal:_abort.signal,
+        });
+        if(!r.ok){const e=await r.json().catch(()=>({detail:r.statusText}));throw new Error(e.detail||'Analysis failed');}
+        const d=await r.json();
+        S.results['timeline']=d;
+        
+        updatePlayer();
+        
+        // Build detailed results display with new cinematic fields
+        let detailHtml = `✅ Done! <strong>Timeline Sequence</strong><br>
+            📌 <strong>${d.total_clips}</strong> clips · Score <strong>${d.score}/10</strong><br>
+            🎵 ${Object.keys(d.audio_results||{}).length} audio matches found.`;
+        
+        // Show per-clip cinematic breakdown (first 5 clips)
+        if (d.sequenced && d.sequenced.length) {
+            detailHtml += `<div style="margin-top:8px;padding-top:6px;border-top:1px solid rgba(108,92,231,.2)">`;
+            const showClips = d.sequenced.slice(0, 5);
+            showClips.forEach(c => {
+                const shot = c.shot_type || '';
+                const emotion = c.emotion || '';
+                const angle = c.camera_angle || '';
+                const flagEmoji = c.flag_priority === 1 ? ' ⛳' : (c.flag_priority === 2 ? ' 🔹' : '');
+                
+                // Fetch audio match for this clip if any
+                const aMatch = d.audio_results && d.audio_results[String(c.id)];
+                let audioHtml = '';
+                if(aMatch && aMatch.length > 0) {
+                    const am = aMatch[0];
+                    const safeId = `sugg-${c.id}`;
+                    audioHtml = `<div class="mt-1 flex items-center gap-2 px-2 py-1 rounded" style="background:var(--c-surface); border:1px solid var(--c-border)">
+                        <button id="btn-${safeId}" class="audio-play-btn w-5 h-5 rounded-full flex items-center justify-center text-[8px]" style="background:var(--c-primary);color:#fff;" onclick="toggleAudioPreview('${esc(am.filename)}', '${safeId}')">▶</button>
+                        <span style="color:var(--c-primary)">🎵 ${esc(am.label)} (${am.energy})</span>
+                    </div>`;
+                }
+                
+                detailHtml += `<div style="font-size:10px;margin:2px 0;padding:2px 4px;background:rgba(108,92,231,.06);border-radius:4px">
+                    <strong>#${c.id}</strong> ${c.start}-${c.end} ${shot} ${emotion}${flagEmoji}<br>
+                    <span style="color:var(--c-muted)">${esc((c.description||'').substring(0,300))}</span>
+                    ${audioHtml}
+                </div>`;
+            });
+            if (d.sequenced.length > 5) {
+                detailHtml += `<div style="font-size:9px;color:var(--c-muted);text-align:center">+${d.sequenced.length - 5} more clips</div>`;
+            }
+            detailHtml += `</div>`;
+        }
+        
+        addBubble('ai', detailHtml, '','');
+
+        updateTimeline();
+        toast(`✅ Analysis done — ${d.total_clips} clips detected.`,'success',4000);
+        document.getElementById('clear-editor-btn').style.display='block';
+
+        if(d.final_video&&S.editMode==='auto')
+            addBubble('ai','🎬 Auto-assembled video ready! Go to <strong>Export</strong> to download.','','');
+
+    }catch(e){
+        if(e.name==='AbortError') addBubble('ai','⛔ Analysis stopped.','','');
+        else addBubble('ai',`❌ Failed: ${esc(e.message)}<br>Check API key in ⚙️ Settings.`,'','');
+        toast(`❌ ${e.message}`,'error',5000);
+    }finally{
+        S.analyzing=false;
+        prog.classList.add('hidden');
+        btn.disabled=false; btn.textContent='✨ Analyze Video';
+    }
+}
+function stopAnalysis(){if(_abort) _abort.abort();}
+
+// ─── Timeline ─────────────────────────────────────────────
+function pts(ts){if(!ts)return 0;const p=ts.trim().split(':').map(Number);if(p.length===2)return p[0]*60+p[1];if(p.length===3)return p[0]*3600+p[1]*60+p[2];return 0;}
+function sts(s){const m=Math.floor(s/60),sec=Math.floor(s%60);return `${m<10?'0':''}${m}:${sec<10?'0':''}${sec}`;}
+
+function updateTimeline(){
+    const d=S.results['timeline']||{};
+    const seq=d.sequenced||[];
+    const aur=d.audio_results||{};
+    // Always use original clip sum for timeline bars so widths stay accurate
+    const dur=S.timelineBaseDur||S.totalDur||60;
+
+    const tc=document.getElementById('timeline-content');
+    if(tc) tc.style.width=(S.zoom*100)+'%';
+
+    // Ruler
+    const interval = Math.max(2, Math.floor(dur / (10 * S.zoom))); // adaptive steps
+    const marks = Math.max(5, Math.floor(dur / interval) + 1);
+
+    document.getElementById('ruler').innerHTML=Array.from({length:marks},(_,i)=>{
+        const s = i * interval;
+        const p = (s/dur)*100;
+        return `<span style="position:absolute;font-size:9px;color:var(--c-muted);font-family:monospace;left:calc(${p}% - 12px)">${sts(s)}</span>`;
+    }).join('');
+
+    // Text track — show enhanced cinematic analysis with flags for best scenes
+    const tt=document.getElementById('track-text');
+    if(seq.length) tt.innerHTML=seq.map(c=>{
+        const s=pts(c.use_start||c.start||'0:00'),e=pts(c.use_end||c.end||'0:00');
+        const leftPct = (s / dur) * 100;
+        const widthPct = Math.max(0.5, ((e - s) / dur) * 100);
+        const shotType = c.shot_type || '';
+        const emotion = c.emotion || '';
+        const energy = c.energy_level || '';
+        const flagPriority = c.flag_priority || 2;
+        // Build tooltip with full cinematic details
+        const tipLines = [c.description || c.mood || ''];
+        if(c.camera_angle) tipLines.push('📐 ' + c.camera_angle);
+        if(c.background) tipLines.push('🌄 ' + c.background);
+        if(c.focus) tipLines.push('👁 ' + c.focus);
+        if(c.lighting) tipLines.push('💡 ' + c.lighting);
+        if(c.composition) tipLines.push('🖼 ' + c.composition);
+        if(c.color_palette) tipLines.push('🎨 ' + c.color_palette);
+        if(c.sound_design) tipLines.push('🔊 ' + c.sound_design);
+        if(c.transition_suggestion) tipLines.push('✂ ' + c.transition_suggestion);
+        const tooltip = tipLines.join(' | ');
+        
+        // Flag icon for priority clips
+        const flagIcon = flagPriority === 1 ? ' ⛳' : (flagPriority === 2 ? ' 🔹' : '');
+        const label = `${shotType}${flagIcon}`.trim() || c.mood || `#${c.id}`;
+        
+        // Determine bar color based on flag priority
+        const bgColor = flagPriority === 1 ? '#f39c12' : (flagPriority === 2 ? '#2ecc71' : '#3498db');
+        
+        return `<div class="clip-pill" style="position:absolute;left:${leftPct}%;width:${widthPct}%;height:22px;top:7px;background:${bgColor};color:#fff;border-radius:4px" title="${esc(tooltip)}" onclick="seekTo(${s})">${esc(label)}</div>`;
+    }).join('');
+    else tt.innerHTML='';
+
+    // Media track — ALWAYS use original clip durations so bar widths stay in sync
+    const mt=document.getElementById('track-media');
+    if (S.timelineClips.length) {
+        mt.innerHTML=S.timelineClips.map((c,i)=>{
+            let accum = 0;
+            for(let j=0; j<i; j++) accum += S.timelineClips[j].duration_sec;
+            const leftPct = (accum / dur) * 100;
+            const widthPct = (c.duration_sec / dur) * 100;
+            const bgStyle = c.waveform_b64 ? `background-image:url(data:image/png;base64,${c.waveform_b64});background-size:100% 100%;` : '';
+            return `<div class="clip-pill clip-dotted group" style="position:absolute;left:${leftPct}%;width:${widthPct}%;height:32px;top:6px;border-radius:6px;${bgStyle}" title="${esc(c.name)}" onclick="seekTo(${accum})">
+                <div class="px-2 font-bold truncate flex-1" style="text-shadow:0 1px 3px rgba(0,0,0,0.9)">[ ${esc(c.name)} ]</div>
+                <div class="absolute right-1 top-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button class="w-5 h-5 rounded-full text-white flex items-center justify-center transition-colors hover:bg-white/20" 
+                        style="background:rgba(0,0,0,0.6);font-size:10px" onclick="toggleClipMute(${i}, event)" title="${c.is_muted ? 'Unmute' : 'Mute'}">${c.is_muted ? '🔇' : '🔊'}</button>
+                    <button class="w-5 h-5 rounded-full text-white flex items-center justify-center transition-colors" 
+                        style="background:#e74c3c;font-size:10px" onclick="removeFromTimeline(${i}, event)" title="Remove">✕</button>
+                </div>
+            </div>`;
+        }).join('');
+    } else {
+        mt.innerHTML=`<div class="text-xs absolute" style="color:var(--c-muted);left:8px;top:14px">Add clips to timeline (+ button)</div>`;
+    }
+
+    // Audio track — use original clip durations for bar widths
+    const at=document.getElementById('track-audio');
+    let ah='';
+    if(S.timelineClips.length && seq.length){
+        S.timelineClips.forEach((clip,i)=>{
+            let accum = 0;
+            for(let j=0; j<i; j++) accum += S.timelineClips[j].duration_sec;
+            const leftPct = (accum / dur) * 100;
+            const widthPct = (clip.duration_sec / dur) * 100;
+            
+            const ar=aur[String(i+1)];
+            if(ar&&ar.length){
+                ah+=`<div class="clip-pill" style="position:absolute;left:${leftPct}%;width:${widthPct}%;height:22px;top:7px;background:rgba(231,76,60,.05);border:1px dashed #e74c3c;color:#e74c3c;border-radius:4px" title="${esc(ar[0].filename||'SFX')}" onclick="seekTo(${accum})">sfx:${esc(ar[0].label||'sfx')}</div>`;
+            }
+        });
+    }
+    at.innerHTML=ah||'';
+}
+
+// ─── Chat ─────────────────────────────────────────────────
+function setChatMode(mode){
+    S.chatMode=mode;
+    localStorage.setItem('hyperedit_chat_mode', mode);
+    
+    document.querySelectorAll('.gemini-list-btn').forEach(b => b.classList.remove('active'));
+    if(mode==='temp') document.getElementById('mode-btn-temp')?.classList.add('active');
+    else if(mode==='script') document.getElementById('mode-btn-script')?.classList.add('active');
+    else if(mode==='creator') document.getElementById('mode-btn-creator')?.classList.add('active');
+
+    const hint=document.getElementById('script-hint');
+    const desc=document.getElementById('mode-desc-text');
+    if(mode==='script'){
+        if(hint) hint.classList.remove('hidden');
+        if(desc) desc.textContent='Script mode — AI reads your command and applies edits to the timeline.';
+    }else if(mode==='creator'){
+        if(hint) hint.classList.add('hidden');
+        if(desc) desc.textContent='Script Creator — AI writes cinematic short-film scripts & image prompts. Streaming responses.';
+    }else{
+        if(hint) hint.classList.add('hidden');
+        if(desc) desc.textContent='Temp chat — not saved, AI won\'t execute edits.';
+    }
+    
+    const inp = document.getElementById('chat-input');
+    if(inp) inp.placeholder=mode==='script'?'Give editing instructions…':(mode==='creator'?'Describe your short film idea…':'Ask AI anything…');
+}
+
+function toggleMobilePlusMenu(e) {
+    if(e) e.stopPropagation();
+    const menu = document.getElementById('mobile-plus-menu');
+    if(menu) menu.classList.toggle('hidden');
+}
+
+function handleChatImageUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        const url = ev.target.result;
+        document.getElementById('chat-image-preview').src = url;
+        document.getElementById('chat-image-preview-container').classList.remove('hidden');
+        S.chatImage = url; 
+    };
+    reader.readAsDataURL(file);
+}
+
+function removeChatImage() {
+    document.getElementById('chat-image-preview').src = '';
+    document.getElementById('chat-image-preview-container').classList.add('hidden');
+    document.getElementById('chat-image-upload').value = '';
+    S.chatImage = null;
+}
+
+function addBubble(sender, html, mode, extra){
+    const ch=document.getElementById('chat-history');
+    const d=document.createElement('div');
+    const isAi=sender==='ai';
+    d.className=(isAi?'bubble-ai':'bubble-user')+' p-3 text-xs leading-relaxed anim-fadein';
+    // If content already has HTML tags, use as-is; otherwise apply markdown
+    const hasHtml = /<[a-zA-Z][^>]*>/.test(html);
+    let content = isAi && !hasHtml ? renderMarkdown(html) : (isAi ? html : esc(html).replace(/\n/g,'<br>'));
+    if(mode==='script'&&isAi) content=`<span class="badge-script mb-1 inline-block">Script</span><br>${content}`;
+    if(mode==='general'&&isAi) content=`<span class="badge-general mb-1 inline-block">General</span><br>${content}`;
+    d.innerHTML=content;
+    if(extra) d.appendChild(extra);
+    ch.appendChild(d);
+    ch.scrollTop=ch.scrollHeight;
+
+    // Add INSERT button for AI script responses
+    if(isAi && (mode==='script'||mode==='creator')) {
+        addInsertButton(d, html);
+    }
+
+    if(typeof saveCurrentChat === 'function') {
+        saveCurrentChat();
+        renderChatHistoryList();
+    }
+}
+
+// ─── INSERT Button + Final Script ──────────────────────
+function addInsertButton(bubbleEl, rawText) {
+    const btnContainer = document.createElement('div');
+    btnContainer.className = 'mt-2 pt-2 flex items-center gap-2';
+    btnContainer.style.cssText = 'border-top:1px solid var(--c-border)';
+
+    const insertBtn = document.createElement('button');
+    insertBtn.className = 'btn-insert';
+    insertBtn.innerHTML = '📥 <span>Insert to Final Script</span>';
+    insertBtn.title = 'Save this script as your final script';
+    insertBtn.onclick = function() {
+        insertScriptToFinal(rawText, bubbleEl);
+        insertBtn.classList.add('inserted');
+        insertBtn.innerHTML = '✅ <span>Inserted</span>';
+        insertBtn.disabled = true;
+        insertBtn.title = 'Script saved to Final Script panel';
+    };
+    btnContainer.appendChild(insertBtn);
+    bubbleEl.appendChild(btnContainer);
+}
+
+function insertScriptToFinal(rawText, sourceEl) {
+    // Extract clean text (strip HTML if present)
+    let cleanText = rawText;
+    if (/<[a-zA-Z][^>]*>/.test(rawText)) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = rawText;
+        cleanText = tmp.textContent || tmp.innerText || '';
+    }
+    // Save to localStorage
+    localStorage.setItem('hyperedit_final_script', JSON.stringify({
+        text: cleanText,
+        savedAt: Date.now(),
+        sourcePreview: cleanText.substring(0, 120)
+    }));
+    // Update panel
+    loadFinalScript();
+    toast('📋 Script saved as Final Script!', 'success', 2500);
+}
+
+function loadFinalScript() {
+    const panel = document.getElementById('final-script-panel');
+    const textEl = document.getElementById('fs-text');
+    const emptyMsg = document.getElementById('fs-empty-msg');
+    const statusEl = document.getElementById('fs-status');
+    const clearBtn = document.getElementById('fs-clear-btn');
+    try {
+        const saved = JSON.parse(localStorage.getItem('hyperedit_final_script') || 'null');
+        if (saved && saved.text) {
+            textEl.textContent = saved.text;
+            textEl.classList.remove('hidden');
+            if (emptyMsg) emptyMsg.classList.add('hidden');
+            if (statusEl) statusEl.textContent = `(${saved.text.split(/\s+/).filter(Boolean).length} words, ${new Date(saved.savedAt).toLocaleTimeString()})`;
+            if (clearBtn) clearBtn.classList.remove('hidden');
+            panel.classList.remove('collapsed');
+        } else {
+            textEl.classList.add('hidden');
+            if (emptyMsg) emptyMsg.classList.remove('hidden');
+            if (statusEl) statusEl.textContent = '(empty)';
+            if (clearBtn) clearBtn.classList.add('hidden');
+            panel.classList.add('collapsed');
+        }
+    } catch(e) {
+        if (statusEl) statusEl.textContent = '(empty)';
+        if (clearBtn) clearBtn.classList.add('hidden');
+        panel.classList.add('collapsed');
+    }
+}
+
+function clearFinalScript() {
+    localStorage.removeItem('hyperedit_final_script');
+    loadFinalScript();
+    toast('Final script cleared', 'info', 2000);
+}
+
+function toggleFinalScriptPanel() {
+    const panel = document.getElementById('final-script-panel');
+    const saved = localStorage.getItem('hyperedit_final_script');
+    if (!saved || saved === 'null') return; // don't toggle if empty
+    panel.classList.toggle('collapsed');
+}
+
+// ─── End INSERT / Final Script ─────────────────────────
+
+function addCommandBubble(commands){
+    if(!commands||!commands.length) return;
+    const ch=document.getElementById('chat-history');
+    const wrap=document.createElement('div');
+    wrap.className='bubble-script p-3 text-xs anim-fadein';
+    wrap.innerHTML=`<div class="font-bold mb-1.5" style="color:#2ecc71">📋 Commands to execute:</div>`;
+    commands.forEach(cmd=>{
+        const el=document.createElement('div');
+        el.className='bubble-cmd p-2 mb-1 rounded-lg flex items-center justify-between gap-2';
+        const typeColors={analyze:'#6c5ce7',seek:'#3498db',trim:'#e67e22',reorder:'#9b59b6',message:'#95a5a6'};
+        const col=typeColors[cmd.type]||'#95a5a6';
+        el.innerHTML=`<span style="color:${col};font-weight:900">[${cmd.type.toUpperCase()}]</span> `+
+            (cmd.reason||cmd.text||`clip#${cmd.clip_id||''} ${cmd.new_start||''}-${cmd.new_end||''}`||JSON.stringify(cmd));
+        // Execute button
+        const btn=document.createElement('button');
+        btn.className='btn-primary'; btn.style.padding='2px 8px'; btn.style.fontSize='9px';
+        btn.textContent='Run'; btn.onclick=()=>executeCommand(cmd,btn);
+        el.appendChild(btn);
+        wrap.appendChild(el);
+    });
+    ch.appendChild(wrap);
+    ch.scrollTop=ch.scrollHeight;
+}
+
+async function executeCommand(cmd, btn){
+    btn.disabled=true; btn.textContent='…';
+    if(cmd.type==='analyze'){
+        btn.textContent='✓';
+        triggerAnalysis();
+    } else if(cmd.type==='seek'){
+        seekAndPlay(cmd.seconds||0);
+        btn.textContent='✓';
+    } else if(cmd.type==='message'){
+        toast(cmd.text,'info',4000);
+        btn.textContent='✓';
+    } else {
+        toast(`Command "${cmd.type}" — will be applied after next analysis.`,'info',4000);
+        btn.textContent='✓';
+    }
+}
+
+async function sendChat(){
+    const inp=document.getElementById('chat-input');
+    const msg=inp.value.trim();
+    if(!msg) return;
+    inp.value='';
+    inp.style.height='auto'; // Reset height
+
+    // Route to creator mode if active
+    if(S.chatMode==='creator'){
+        sendCreatorChat(msg);
+        return;
+    }
+
+    addBubble('user',esc(msg),'','');
+
+    const v=S.videos.find(x=>x.name===S.selected)||{};
+    const ctx={
+        video_name:S.selected||'',
+        video_path:v.path||'',
+        clips:(S.results[S.selected]||{}).sequenced||[],
+    };
+
+    if(S.chatMode==='general'){
+        const r=await api('/api/chat/general',{method:'POST',body:JSON.stringify({message:msg,context:ctx})});
+        if(r) addBubble('ai',esc(r.reply).replace(/\n/g,'<br>'),'general','');
+        else addBubble('ai','Unable to reach backend. Is the server running?','','');
+    } else {
+        // Script mode
+        const r=await api('/api/chat/script',{method:'POST',body:JSON.stringify({message:msg,context:ctx})});
+        if(r){
+            addBubble('ai',esc(r.reply).replace(/\n/g,'<br>'),'script','');
+            if(r.commands&&r.commands.length) addCommandBubble(r.commands);
+        } else {
+            addBubble('ai','Script engine unavailable. Check API key.','','');
+        }
+    }
+}
+
+// ─── Script Creator Mode ──────────────────────────────────
+
+function fillCreatorInfo(type) {
+    if(!S.creatorInfo) S.creatorInfo = {};
+    if (type === 'male' || type === 'female') {
+        S.creatorInfo.gender = type;
+    } else if (type === 'solo' || type === 'small-team' || type === 'big-team') {
+        S.creatorInfo.team = type;
+    } else if (type === 'room-only' || type === 'streets' || type === 'full-city') {
+        S.creatorInfo.area = type;
+    }
+    // 💾 Save to localStorage so it persists
+    try { localStorage.setItem('hyperedit_creator_info', JSON.stringify(S.creatorInfo)); } catch(e) {}
+    updateCreatorPreview();
+}
+
+function updateCreatorPreview() {
+    if(!S.creatorInfo) S.creatorInfo = {};
+    const btnIds = ['male', 'female', 'solo', 'small-team', 'big-team', 'room-only', 'streets', 'full-city'];
+    btnIds.forEach(id => {
+        const btn = document.getElementById('persona-' + id);
+        if(btn) {
+            if(S.creatorInfo.gender === id || S.creatorInfo.team === id || S.creatorInfo.area === id) {
+                btn.style.borderColor = 'var(--c-primary)';
+                btn.style.color = '#fff';
+            } else {
+                btn.style.borderColor = 'var(--c-border)';
+                btn.style.color = 'var(--c-muted)';
+            }
+        }
+    });
+}
+
+function getCreatorInfoString() {
+    const info = S.creatorInfo;
+    const parts = [];
+    if (info.gender) parts.push(`Gender: ${info.gender === 'male' ? 'Male actor' : 'Female actor'}`);
+    if (info.team === 'solo') parts.push('Solo creator — alone, single actor, no team or friends to help');
+    else if (info.team === 'small-team') parts.push('Small team of 2-3 people for help');
+    else if (info.team === 'big-team') parts.push('Big team of 4+ people available');
+    if (info.area === 'room-only') parts.push('Setup: ONLY one room — can shoot indoors only, no streets, no public places, no crew needed');
+    else if (info.area === 'streets') parts.push('Setup: Room + streets/gali/mohalla accessible');
+    else if (info.area === 'full-city') parts.push('Setup: Full city access — room, streets, public places');
+    return parts.join('. ');
+}
+
+function abortCreatorStream() {
+    if (S._creatorAbort) {
+        S._creatorAbort.abort();
+        S._creatorAbort = null;
+    }
+    S.creatorStage = 'idea';
+}
+
+async function sendCreatorChat(message) {
+    addBubble('user', esc(message), '', '');
+
+    // Create streaming bubble
+    const ch = document.getElementById('chat-history');
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble-ai p-3 text-xs leading-relaxed anim-fadein';
+    bubble.innerHTML = '<span class="badge-general mb-1 inline-block" style="background:rgba(46,204,113,.2);color:#2ecc71">Script Creator</span><br><span id="stream-text-' + Date.now() + '" class="stream-content"></span>';
+    const streamSpan = bubble.querySelector('.stream-content');
+    ch.appendChild(bubble);
+    ch.scrollTop = ch.scrollHeight;
+
+    // Stop button
+    const stopBtn = document.createElement('button');
+    stopBtn.className = 'btn-ghost text-xs mt-2';
+    stopBtn.style.cssText = 'color:#e74c3c;border-color:#e74c3c;padding:2px 10px';
+    stopBtn.textContent = '⛔ Stop';
+    stopBtn.onclick = () => { abortCreatorStream(); stopBtn.remove(); };
+    bubble.appendChild(stopBtn);
+
+    // Build URL
+    const userInfo = getCreatorInfoString();
+    const stage = S.creatorStage === 'generating' ? 'generate' : 'idea';
+    let url = `${API}/api/chat/script-creator/stream?message=${encodeURIComponent(message)}&stage=${stage}`;
+    if (userInfo) url += `&user_info=${encodeURIComponent(userInfo)}`;
+
+    // If user provided enough info, go to generate stage
+    if (S.creatorInfo.gender && S.creatorInfo.team && S.creatorInfo.area) {
+        // Re-fetch with generate stage
+        url = `${API}/api/chat/script-creator/stream?message=${encodeURIComponent(message)}&stage=generate&user_info=${encodeURIComponent(userInfo)}`;
+        S.creatorStage = 'generating';
+    }
+
+    const controller = new AbortController();
+    S._creatorAbort = controller;
+    let fullText = '';
+    let streamActive = true;
+
+    try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) {
+            streamSpan.innerHTML = '❌ Connection failed. Check API key.';
+            stopBtn.remove();
+            return;
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (streamActive) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+
+            for (const line of lines) {
+                if (line.startsWith('data: ')) {
+                    try {
+                        const data = JSON.parse(line.slice(6));
+                        if (data.type === 'token') {
+                            fullText += data.text;
+                            streamSpan.innerHTML = renderMarkdown(fullText);
+                            ch.scrollTop = ch.scrollHeight;
+                        } else if (data.type === 'image_prompts' && data.prompts) {
+                            stopBtn.remove();
+                            streamActive = false;
+                            // Add image prompts with copy buttons
+                            renderImagePrompts(bubble, data.prompts);
+                        } else if (data.type === 'done') {
+                            stopBtn.remove();
+                            streamActive = false;
+                            // If stage was idea, now switch to generating for next message
+                            if (S.creatorStage === 'idea') {
+                                // AI asked questions, user will reply next
+                            }
+                        } else if (data.type === 'error') {
+                            streamSpan.innerHTML += `<br><span style="color:#e74c3c">❌ ${esc(data.message)}</span>`;
+                            stopBtn.remove();
+                            streamActive = false;
+                        }
+                    } catch (e) { /* partial data, continue */ }
+                }
+            }
+        }
+    } catch (e) {
+        if (e.name === 'AbortError') {
+            streamSpan.innerHTML += '<br><span style="color:#e67e22">⛔ Stream stopped by user.</span>';
+        } else {
+            streamSpan.innerHTML += `<br><span style="color:#e74c3c">❌ ${esc(e.message)}</span>`;
+        }
+    } finally {
+        S._creatorAbort = null;
+        if(stopBtn && stopBtn.parentNode) stopBtn.remove();
+        // Add INSERT button if we got script content
+        if(fullText && fullText.length > 30) {
+            addInsertButton(bubble, fullText);
+            bubble.querySelector('.stream-content')?.scrollIntoView?.();
+        }
+        if(typeof saveCurrentChat === 'function') { saveCurrentChat(); renderChatHistoryList(); }
+    }
+}
+
+function renderImagePrompts(parentBubble, prompts) {
+    // Add a divider
+    const divider = document.createElement('div');
+    divider.className = 'text-xs font-bold mt-3 pt-2';
+    divider.style.cssText = 'border-top:1px solid var(--c-border);color:#2ecc71';
+    divider.textContent = `🖼️ Image Generation Prompts (${prompts.length} prompt${prompts.length > 1 ? 's' : ''})`;
+    parentBubble.appendChild(divider);
+
+    if (prompts.length > 1) {
+        const hint = document.createElement('div');
+        hint.className = 'text-xs mt-1';
+        hint.style.cssText = 'color:var(--c-muted)';
+        hint.textContent = '💡 5 scenes per image. Copy each prompt separately.';
+        parentBubble.appendChild(hint);
+    }
+
+    prompts.forEach((p, i) => {
+        const container = document.createElement('div');
+        container.className = 'mt-2 p-2 rounded-lg';
+        container.style.cssText = 'background:var(--c-low);border:1px solid var(--c-border)';
+
+        const header = document.createElement('div');
+        header.className = 'flex items-center justify-between mb-1';
+        header.innerHTML = `<span class="text-xs font-bold" style="color:var(--c-primary)">📋 Prompt #${p.prompt_number}${p.scenes_in_this ? ' — ' + p.scenes_in_this : ''}</span>`;
+
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'btn-primary';
+        copyBtn.style.cssText = 'padding:3px 10px;font-size:10px;border-radius:6px';
+        copyBtn.textContent = '📋 Copy';
+        copyBtn.onclick = () => {
+            navigator.clipboard.writeText(p.copy_text).then(() => {
+                copyBtn.textContent = '✅ Copied!';
+                setTimeout(() => { copyBtn.textContent = '📋 Copy'; }, 2000);
+            }).catch(() => {
+                // Fallback: select text
+                const ta = document.createElement('textarea');
+                ta.value = p.copy_text;
+                ta.style.cssText = 'position:fixed;left:-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                copyBtn.textContent = '✅ Copied!';
+                setTimeout(() => { copyBtn.textContent = '📋 Copy'; }, 2000);
+            });
+        };
+        header.appendChild(copyBtn);
+        container.appendChild(header);
+
+        const promptPreview = document.createElement('div');
+        promptPreview.className = 'text-xs';
+        promptPreview.style.cssText = 'color:var(--c-muted);max-height:120px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;font-family:monospace;font-size:10px;background:rgba(0,0,0,.3);padding:8px;border-radius:6px';
+        promptPreview.textContent = p.copy_text.substring(0, 500) + (p.copy_text.length > 500 ? '...' : '');
+        container.appendChild(promptPreview);
+
+        parentBubble.appendChild(container);
+    });
+    parentBubble.parentElement.scrollTop = parentBubble.parentElement.scrollHeight;
+}
+
+// ─── Editor clear ─────────────────────────────────────────
+function clearEditor(){
+    S.videos=[];S.selected=null;S.results={};
+    const v=document.getElementById('main-video');
+    v.src='';v.classList.add('hidden');
+    document.getElementById('video-placeholder').classList.remove('hidden');
+    document.getElementById('clear-editor-btn').style.display='none';
+    renderMediaList();updateTimeline();
+    const ch=document.getElementById('chat-history');
+    ch.innerHTML='<div class="bubble-ai p-3 text-xs leading-relaxed anim-fadein">👋 Editor cleared. Import a new video to begin!</div>';
+    toast('Editor cleared','info');
+}
+
+let currentChatId = Date.now().toString();
+
+function toggleChatSidebar() {
+    document.getElementById('chat-sidebar').classList.toggle('open');
+}
+
+function saveCurrentChat() {
+    if(S.chatMode === 'temp' || S.chatMode === 'general') return;
+    const ch = document.getElementById('chat-history');
+    if (!ch || ch.children.length === 0) return;
+    
+    const userMsg = ch.querySelector('.bubble-user');
+    if (!userMsg) return; // Don't save if there's no user message (like empty or welcome messages)
+    
+    let title = userMsg.textContent.substring(0, 30) + (userMsg.textContent.length > 30 ? '...' : '');
+
+    try {
+        let history = JSON.parse(localStorage.getItem('hyperedit_chats') || '{}');
+        history[currentChatId] = {
+            id: currentChatId,
+            title: title,
+            html: ch.innerHTML,
+            time: Date.now()
+        };
+        localStorage.setItem('hyperedit_chats', JSON.stringify(history));
+    } catch(e) {}
+}
+
+function renderChatHistoryList() {
+    const list = document.getElementById('chat-history-list');
+    if (!list) return;
+    try {
+        let history = JSON.parse(localStorage.getItem('hyperedit_chats') || '{}');
+        let chats = Object.values(history).sort((a,b) => b.time - a.time);
+        if(chats.length === 0) {
+            list.innerHTML = '<div class="text-[10px] text-center mt-2" style="color:var(--c-muted)">No recent chats</div>';
+            return;
+        }
+        list.innerHTML = chats.map(c => `
+            <div class="chat-history-item relative group ${c.id === currentChatId ? 'active' : ''}" onclick="loadChat('${c.id}')">
+                <div class="truncate pr-5">${esc(c.title)}</div>
+                <button class="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 p-1 rounded transition-opacity" style="color:var(--c-muted); background:none; border:none; cursor:pointer;" onclick="toggleChatDeleteMenu(event, '${c.id}')" title="Options" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='var(--c-muted)'">
+                    ⋮
+                </button>
+                <div id="chat-menu-${c.id}" class="hidden absolute right-2 top-full mt-1 rounded text-white text-[10px] shadow-lg z-50 overflow-hidden" style="background:#2d3436; border:1px solid var(--c-border)">
+                    <button class="px-3 py-2 w-full text-left transition-colors" style="background:none; border:none; color:#e74c3c; cursor:pointer;" onmouseover="this.style.background='rgba(231,76,60,0.1)'" onmouseout="this.style.background='none'" onclick="deleteChat(event, '${c.id}')">🗑 Delete</button>
+                </div>
+            </div>
+        `).join('');
+    } catch(e) {}
+}
+
+function toggleChatDeleteMenu(e, id) {
+    e.stopPropagation();
+    document.querySelectorAll('[id^="chat-menu-"]').forEach(el => {
+        if(el.id !== `chat-menu-${id}`) el.classList.add('hidden');
+    });
+    const menu = document.getElementById(`chat-menu-${id}`);
+    if(menu) menu.classList.toggle('hidden');
+}
+
+function deleteChat(e, id) {
+    e.stopPropagation();
+    try {
+        let history = JSON.parse(localStorage.getItem('hyperedit_chats') || '{}');
+        delete history[id];
+        localStorage.setItem('hyperedit_chats', JSON.stringify(history));
+        
+        if (id === currentChatId) {
+            newChat();
+        } else {
+            renderChatHistoryList();
+        }
+    } catch(err) {}
+}
+
+function loadChat(id) {
+    try {
+        let history = JSON.parse(localStorage.getItem('hyperedit_chats') || '{}');
+        if (history[id]) {
+            saveCurrentChat();
+            currentChatId = id;
+            document.getElementById('chat-history').innerHTML = history[id].html;
+            renderChatHistoryList();
+            toggleChatSidebar();
+            document.getElementById('chat-history').scrollTop = document.getElementById('chat-history').scrollHeight;
+        }
+    } catch(e) {}
+}
+
+function newChat() {
+    saveCurrentChat();
+    currentChatId = Date.now().toString();
+    clearChat();
+    renderChatHistoryList();
+    toggleChatSidebar();
+}
+
+function clearChat(){
+    S.creatorStage = 'idea';
+    if (typeof _chatMaximized !== 'undefined' && _chatMaximized) toggleChatMaximize();
+    document.getElementById('chat-history').innerHTML=
+        '<div class="bubble-ai p-3 text-xs leading-relaxed anim-fadein">💬 Chat cleared. Describe your idea...</div>';
+}
+
+// ─── Utility ──────────────────────────────────────────────
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+// ─── Markdown Renderer ───────────────────────────────────
+function renderMarkdown(text) {
+    if (!text) return '';
+    let html = esc(text);
+    
+    // Code blocks (``` ... ```)
+    html = html.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+        return `<span class="md-codeblock">${code.trim()}</span>`;
+    });
+    
+    // Inline code (`...`)
+    html = html.replace(/`([^`]+)`/g, '<code class="md-code">$1</code>');
+    
+    // Bold+Italic (***...***)
+    html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em class="md-italic">$1</em></strong>');
+    html = html.replace(/\*\*(.+?)\*\*/g, '<strong class="md-bold">$1</strong>');
+    html = html.replace(/\*(.+?)\*/g, '<em class="md-italic">$1</em>');
+    
+    const lines = html.split('\n');
+    const outLines = [];
+    let inList = false, listType = '';
+    let inTable = false;
+    
+    for (let i = 0; i < lines.length; i++) {
+        let line = lines[i];
+        
+        if (/^\|.+\|$/.test(line.trim())) {
+            if (!inTable) { outLines.push('<table class="md-table">'); inTable = true; }
+            const cells = line.trim().split('|').filter(c => c.trim());
+            const isHeader = i + 1 < lines.length && /^[\|\s\-:]+$/.test(lines[i+1].trim());
+            const tag = isHeader ? 'th' : 'td';
+            outLines.push('<tr>' + cells.map(c => `<${tag}>${c.trim()}</${tag}>`).join('') + '</tr>');
+            if (isHeader) i++;
+            continue;
+        } else if (inTable) { outLines.push('</table>'); inTable = false; }
+        
+        if (inList && !/^[\-\*]\s/.test(line) && !/^\d+\.\s/.test(line)) {
+            outLines.push(inList === 'ul' ? '</ul>' : '</ol>');
+            inList = false; listType = '';
+        }
+        
+        if (/^### (.+)$/.test(line)) {
+            outLines.push(`<h3 class="md-h3">${line.replace(/^### /, '')}</h3>`);
+        } else if (/^## (.+)$/.test(line)) {
+            outLines.push(`<h2 class="md-h2">${line.replace(/^## /, '')}</h2>`);
+        } else if (/^# (.+)$/.test(line)) {
+            outLines.push(`<h1 class="md-h1">${line.replace(/^# /, '')}</h1>`);
+        } else if (/^(---|\*\*\*|___)\s*$/.test(line.trim())) {
+            outLines.push('<hr class="md-hr">');
+        } else if (/^&gt;\s?(.+)$/.test(line)) {
+            outLines.push(`<blockquote class="md-blockquote">${line.replace(/^&gt;\s?/, '')}</blockquote>`);
+        } else if (/^[\-\*]\s(.+)$/.test(line)) {
+            if (!inList || listType !== 'ul') {
+                if (inList) outLines.push(inList === 'ul' ? '</ul>' : '</ol>');
+                outLines.push('<ul class="md-ul">');
+                inList = true; listType = 'ul';
+            }
+            outLines.push(`<li class="md-li">${line.replace(/^[\-\*]\s/, '')}</li>`);
+        } else if (/^\d+\.\s(.+)$/.test(line)) {
+            if (!inList || listType !== 'ol') {
+                if (inList) outLines.push(inList === 'ul' ? '</ul>' : '</ol>');
+                outLines.push('<ol class="md-ol">');
+                inList = true; listType = 'ol';
+            }
+            outLines.push(`<li class="md-li">${line.replace(/^\d+\.\s/, '')}</li>`);
+        } else {
+            if (line.trim()) { outLines.push(line + '<br>'); }
+            else { outLines.push('<br>'); }
+        }
+    }
+    
+    if (inList) outLines.push(inList === 'ul' ? '</ul>' : '</ol>');
+    if (inTable) outLines.push('</table>');
+    
+    return outLines.join('\n');
+}
+
+// ─── Chat Maximize / Minimize ────────────────────────────
+let _chatMaximized = false;
+function toggleChatMaximize() {
+    const panel = document.getElementById('right-panel');
+    const btn = document.getElementById('chat-max-btn');
+    _chatMaximized = !_chatMaximized;
+    
+    if (_chatMaximized) {
+        panel.classList.add('chat-maximized');
+        btn.textContent = '⛷';
+        btn.title = 'Minimize chat';
+        const leftAside = panel.parentElement.querySelector('#left-panel');
+        if (leftAside) leftAside.style.display = 'none';
+        for (const kid of panel.parentElement.children) {
+            if (kid !== panel && kid.id !== 'left-panel') kid.style.display = 'none';
+            if (kid === leftAside) kid.style.display = 'none';
+        }
+    } else {
+        panel.classList.remove('chat-maximized');
+        btn.textContent = '⛶';
+        btn.title = 'Maximize chat';
+        for (const kid of panel.parentElement.children) {
+            kid.style.display = '';
+        }
+    }
+}
+
+// ─── Init ─────────────────────────────────────────────────
+(async function init(){
+    // Set persisted mode
+    const savedMode = localStorage.getItem('hyperedit_chat_mode') || 'temp';
+    setChatMode(savedMode === 'general' ? 'temp' : savedMode);
+
+    // 💾 Load saved creator info from localStorage
+    try {
+        const saved = localStorage.getItem('hyperedit_creator_info');
+        if (saved) {
+            S.creatorInfo = JSON.parse(saved);
+        }
+    } catch(e) {}
+    
+    // Always render preview even if empty to set correct styles
+    if(typeof updateCreatorPreview === 'function') updateCreatorPreview();
+
+    // Init final script panel
+    if(typeof loadFinalScript === 'function') loadFinalScript();
+
+    // Init chat history list
+    if(typeof renderChatHistoryList === 'function') renderChatHistoryList();
+
+    // Check if we have recent chats
+    let history = {};
+    try { history = JSON.parse(localStorage.getItem('hyperedit_chats') || '{}'); } catch(e){}
+    let chats = Object.values(history).sort((a,b) => b.time - a.time);
+    
+    if (chats.length > 0) {
+        // Load latest chat
+        currentChatId = chats[0].id;
+        document.getElementById('chat-history').innerHTML = chats[0].html;
+        setTimeout(() => {
+            const ch = document.getElementById('chat-history');
+            if(ch) ch.scrollTop = ch.scrollHeight;
+        }, 100);
+    } else {
+        // Initial AI welcome bubble
+        addBubble('ai','👋 **Welcome to HyperEdit AI!**\nImport a video and click **✨ Analyze Video** to get started.','','');
+    }
+
+    // Close sidebar and dropdowns when clicking outside
+    document.addEventListener('click', (e) => {
+        const sidebar = document.getElementById('chat-sidebar');
+        if (sidebar && sidebar.classList.contains('open')) {
+            if (sidebar.contains(e.target)) return;
+            if (e.target.closest('[onclick="toggleChatSidebar()"]')) return;
+            sidebar.classList.remove('open');
+        }
+        
+        const dropdown = document.getElementById('mode-dropdown');
+        if (dropdown && !dropdown.classList.contains('hidden')) {
+            if (!e.target.closest('#mode-dropdown') && !e.target.closest('[onclick*="toggleModeDropdown"]')) {
+                dropdown.classList.add('hidden');
+            }
+        }
+        
+        const mobileMenu = document.getElementById('mobile-plus-menu');
+        if (mobileMenu && !mobileMenu.classList.contains('hidden')) {
+            if (!e.target.closest('#mobile-plus-menu') && !e.target.closest('[onclick*="toggleMobilePlusMenu"]')) {
+                mobileMenu.classList.add('hidden');
+            }
+        }
+        
+        // Close chat delete menus
+        document.querySelectorAll('[id^="chat-menu-"]').forEach(el => {
+            if (!el.classList.contains('hidden') && !e.target.closest('.chat-history-item')) {
+                el.classList.add('hidden');
+            }
+        });
+    });
+
+    await checkApiStatus();
+    await loadAudioList();
+    updateTimeline();
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown',e=>{
+        if(e.target.tagName==='INPUT') return;
+        if(e.code==='Space'){e.preventDefault();togglePlay();}
+        if(e.code==='ArrowLeft') skipBack();
+        if(e.code==='ArrowRight') skipForward();
+    });
+
+    // Refresh audio & API status periodically
+    setInterval(loadAudioList, 12000);
+    setInterval(checkApiStatus, 15000);
+})();
+</script>
+</body>
+</html>
